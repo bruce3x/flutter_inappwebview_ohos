@@ -13,7 +13,8 @@
 * limitations under the License.
 */
 
-import { Any, StringUtils } from '@ohos/flutter_ohos';
+import { Any } from '@ohos/flutter_ohos';
+import { buffer, util } from '@kit.ArkTS';
 
 export default class WebResourceResponseExt {
   private contentType: string;
@@ -21,9 +22,9 @@ export default class WebResourceResponseExt {
   private statusCode: number
   private reasonPhrase: string;
   private headers: Map<string, string>;
-  private data: ArrayBuffer;
+  private data: Uint8Array;
 
-  constructor(contentType: string, contentEncoding: string, statusCode: number, reasonPhrase: string, headers: Map<string, string>, data: ArrayBuffer) {
+  constructor(contentType: string, contentEncoding: string, statusCode: number, reasonPhrase: string, headers: Map<string, string>, data: Uint8Array) {
     this.contentType = contentType;
     this.contentEncoding = contentEncoding;
     this.statusCode = statusCode;
@@ -42,7 +43,7 @@ export default class WebResourceResponseExt {
       response.getResponseCode(),
       response.getReasonMessage(),
       headers,
-      StringUtils.stringToArrayBuffer(response.getResponseData())
+      new Uint8Array(buffer.from(response.getResponseData(), 'utf-8').buffer)
     );
   }
 
@@ -55,7 +56,7 @@ export default class WebResourceResponseExt {
     let statusCode: number = map.get("statusCode");
     let reasonPhrase: string = map.get("reasonPhrase");
     let headers: Map<string, string> = map.get("headers");
-    let data: ArrayBuffer = map.get("data");
+    let data: Uint8Array = map.get("data");
     return new WebResourceResponseExt(contentType, contentEncoding, statusCode, reasonPhrase, headers, data);
   }
 
@@ -111,11 +112,11 @@ export default class WebResourceResponseExt {
     this.headers = headers;
   }
 
-  getData(): ArrayBuffer {
+  getData(): Uint8Array {
     return this.data;
   }
 
-  setData(data: ArrayBuffer) {
+  setData(data: Uint8Array) {
     this.data = data;
   }
 
