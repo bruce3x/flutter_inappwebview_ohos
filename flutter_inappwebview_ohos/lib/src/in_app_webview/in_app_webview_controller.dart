@@ -1570,6 +1570,1226 @@ class OhosInAppWebViewController extends PlatformInAppWebViewController
     }
     return null;
   }
+
+  @override
+  Future<WebUri?> getUrl() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    String? url = await channel?.invokeMethod<String?>('getUrl', args);
+    return url != null ? WebUri(url) : null;
+  }
+
+  @override
+  Future<String?> getTitle() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<String?>('getTitle', args);
+  }
+
+  @override
+  Future<int?> getProgress() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<int?>('getProgress', args);
+  }
+
+  @override
+  Future<String?> getHtml() async {
+    String? html;
+
+    InAppWebViewSettings? settings = await getSettings();
+    if (settings != null && settings.javaScriptEnabled == true) {
+      html = await evaluateJavascript(
+          source: "window.document.getElementsByTagName('html')[0].outerHTML;");
+      if (html != null && html.isNotEmpty) return html;
+    }
+
+    var webviewUrl = await getUrl();
+    if (webviewUrl == null) {
+      return html;
+    }
+
+    if (webviewUrl.isScheme("file")) {
+      var assetPathSplit = webviewUrl.toString().split("/flutter_assets/");
+      var assetPath = assetPathSplit[assetPathSplit.length - 1];
+      try {
+        var bytes = await rootBundle.load(assetPath);
+        html = utf8.decode(bytes.buffer.asUint8List());
+      } catch (e) {}
+    } else {
+      try {
+        HttpClient client = HttpClient();
+        var htmlRequest = await client.getUrl(webviewUrl);
+        html =
+            await (await htmlRequest.close()).transform(Utf8Decoder()).join();
+      } catch (e) {
+        developer.log(e.toString(), name: this.runtimeType.toString());
+      }
+    }
+
+    return html;
+  }
+
+  @override
+  Future<List<Favicon>> getFavicons() async {
+    List<Favicon> favicons = [];
+
+    var webviewUrl = await getUrl();
+
+    if (webviewUrl == null) {
+      return favicons;
+    }
+
+    String? manifestUrl;
+
+    var html = await getHtml();
+    if (html == null || html.isEmpty) {
+      return favicons;
+    }
+    var assetPathBase;
+
+    if (webviewUrl.isScheme("file")) {
+      var assetPathSplit = webviewUrl.toString().split("/flutter_assets/");
+      assetPathBase = assetPathSplit[0] + "/flutter_assets/";
+    }
+
+    InAppWebViewSettings? settings = await getSettings();
+    if (settings != null && settings.javaScriptEnabled == true) {
+      List<Map<dynamic, dynamic>> links = (await evaluateJavascript(source: """
+(function() {
+  var linkNodes = document.head.getElementsByTagName("link");
+  var links = [];
+  for (var i = 0; i < linkNodes.length; i++) {
+    var linkNode = linkNodes[i];
+    if (linkNode.rel === 'manifest') {
+      links.push(
+        {
+          rel: linkNode.rel,
+          href: linkNode.href,
+          sizes: null
+        }
+      );
+    } else if (linkNode.rel != null && linkNode.rel.indexOf('icon') >= 0) {
+      links.push(
+        {
+          rel: linkNode.rel,
+          href: linkNode.href,
+          sizes: linkNode.sizes != null && linkNode.sizes.value != "" ? linkNode.sizes.value : null
+        }
+      );
+    }
+  }
+  return links;
+})();
+"""))?.cast<Map<dynamic, dynamic>>() ?? [];
+      for (var link in links) {
+        if (link["rel"] == "manifest") {
+          manifestUrl = link["href"];
+          if (!_isUrlAbsolute(manifestUrl!)) {
+            if (manifestUrl.startsWith("/")) {
+              manifestUrl = manifestUrl.substring(1);
+            }
+            manifestUrl = ((assetPathBase == null)
+                    ? webviewUrl.scheme + "://" + webviewUrl.host + "/"
+                    : assetPathBase) +
+                manifestUrl;
+          }
+          continue;
+        }
+        favicons.addAll(_createFavicons(webviewUrl, assetPathBase, link["href"],
+            link["rel"], link["sizes"], false));
+      }
+    }
+
+    // try to get /favicon.ico
+    try {
+      HttpClient client = HttpClient();
+      var faviconUrl =
+          webviewUrl.scheme + "://" + webviewUrl.host + "/favicon.ico";
+      var faviconUri = WebUri(faviconUrl);
+      var headRequest = await client.headUrl(faviconUri);
+      var headResponse = await headRequest.close();
+      if (headResponse.statusCode == 200) {
+        favicons.add(Favicon(url: faviconUri, rel: "shortcut icon"));
+      }
+    } catch (e) {
+      developer.log("/favicon.ico file not found: " + e.toString(),
+          name: this.runtimeType.toString());
+    }
+
+    // try to get the manifest file
+    HttpClientRequest? manifestRequest;
+    HttpClientResponse? manifestResponse;
+    bool manifestFound = false;
+    if (manifestUrl == null) {
+      manifestUrl =
+          webviewUrl.scheme + "://" + webviewUrl.host + "/manifest.json";
+    }
+    try {
+      HttpClient client = HttpClient();
+      manifestRequest = await client.getUrl(Uri.parse(manifestUrl));
+      manifestResponse = await manifestRequest.close();
+      manifestFound = manifestResponse.statusCode == 200 &&
+          manifestResponse.headers.contentType?.mimeType == "application/json";
+    } catch (e) {
+      developer.log("Manifest file not found: " + e.toString(),
+          name: runtimeType.toString());
+    }
+
+    if (manifestFound) {
+      try {
+        Map<String, dynamic> manifest = json
+            .decode(await manifestResponse!.transform(Utf8Decoder()).join());
+        if (manifest.containsKey("icons")) {
+          for (Map<String, dynamic> icon in manifest["icons"]) {
+            favicons.addAll(_createFavicons(webviewUrl, assetPathBase,
+                icon["src"], icon["rel"], icon["sizes"], true));
+          }
+        }
+      } catch (e) {
+        developer.log(
+            "Cannot get favicons from Manifest file. It might not have a valid format: " +
+                e.toString(),
+            error: e,
+            name: runtimeType.toString());
+      }
+    }
+
+    return favicons;
+  }
+
+  bool _isUrlAbsolute(String url) {
+    return url.startsWith("http://") || url.startsWith("https://");
+  }
+
+  List<Favicon> _createFavicons(WebUri url, String? assetPathBase,
+      String urlIcon, String? rel, String? sizes, bool isManifest) {
+    List<Favicon> favicons = [];
+
+    List<String> urlSplit = urlIcon.split("/");
+    if (!_isUrlAbsolute(urlIcon)) {
+      if (urlIcon.startsWith("/")) {
+        urlIcon = urlIcon.substring(1);
+      }
+      urlIcon = ((assetPathBase == null)
+              ? url.scheme + "://" + url.host + "/"
+              : assetPathBase) +
+          urlIcon;
+    }
+    if (isManifest) {
+      rel = (sizes != null)
+          ? urlSplit[urlSplit.length - 1]
+              .replaceFirst("-" + sizes, "")
+              .split(" ")[0]
+              .split(".")[0]
+          : null;
+    }
+    if (sizes != null && sizes.isNotEmpty && sizes != "any") {
+      List<String> sizesSplit = sizes.split(" ");
+      for (String size in sizesSplit) {
+        int width = int.parse(size.split("x")[0]);
+        int height = int.parse(size.split("x")[1]);
+        favicons.add(Favicon(
+            url: WebUri(urlIcon), rel: rel, width: width, height: height));
+      }
+    } else {
+      favicons.add(
+          Favicon(url: WebUri(urlIcon), rel: rel, width: null, height: null));
+    }
+
+    return favicons;
+  }
+
+  @override
+  Future<void> loadUrl(
+      {required URLRequest urlRequest,
+      @Deprecated('Use allowingReadAccessTo instead')
+      Uri? iosAllowingReadAccessTo,
+      WebUri? allowingReadAccessTo}) async {
+    assert(urlRequest.url != null && urlRequest.url.toString().isNotEmpty);
+    assert(
+        allowingReadAccessTo == null || allowingReadAccessTo.isScheme("file"));
+    assert(iosAllowingReadAccessTo == null ||
+        iosAllowingReadAccessTo.isScheme("file"));
+
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('urlRequest', () => urlRequest.toMap());
+    args.putIfAbsent(
+        'allowingReadAccessTo',
+        () =>
+            allowingReadAccessTo?.toString() ??
+            iosAllowingReadAccessTo?.toString());
+    await channel?.invokeMethod('loadUrl', args);
+  }
+
+  @override
+  Future<void> postUrl(
+      {required WebUri url, required Uint8List postData}) async {
+    assert(url.toString().isNotEmpty);
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('url', () => url.toString());
+    args.putIfAbsent('postData', () => postData);
+    await channel?.invokeMethod('postUrl', args);
+  }
+
+  @override
+  Future<void> loadData(
+      {required String data,
+      String mimeType = "text/html",
+      String encoding = "utf8",
+      WebUri? baseUrl,
+      @Deprecated('Use historyUrl instead') Uri? androidHistoryUrl,
+      WebUri? historyUrl,
+      @Deprecated('Use allowingReadAccessTo instead')
+      Uri? iosAllowingReadAccessTo,
+      WebUri? allowingReadAccessTo}) async {
+    assert(
+        allowingReadAccessTo == null || allowingReadAccessTo.isScheme("file"));
+    assert(iosAllowingReadAccessTo == null ||
+        iosAllowingReadAccessTo.isScheme("file"));
+
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('data', () => data);
+    args.putIfAbsent('mimeType', () => mimeType);
+    args.putIfAbsent('encoding', () => encoding);
+    args.putIfAbsent('baseUrl', () => baseUrl?.toString() ?? "about:blank");
+    args.putIfAbsent(
+        'historyUrl',
+        () =>
+            historyUrl?.toString() ??
+            androidHistoryUrl?.toString() ??
+            "about:blank");
+    args.putIfAbsent(
+        'allowingReadAccessTo',
+        () =>
+            allowingReadAccessTo?.toString() ??
+            iosAllowingReadAccessTo?.toString());
+    await channel?.invokeMethod('loadData', args);
+  }
+
+  @override
+  Future<void> loadFile({required String assetFilePath}) async {
+    assert(assetFilePath.isNotEmpty);
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('assetFilePath', () => assetFilePath);
+    await channel?.invokeMethod('loadFile', args);
+  }
+
+  @override
+  Future<void> reload() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    await channel?.invokeMethod('reload', args);
+  }
+
+  @override
+  Future<void> goBack() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    await channel?.invokeMethod('goBack', args);
+  }
+
+  @override
+  Future<bool> canGoBack() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<bool>('canGoBack', args) ?? false;
+  }
+
+  @override
+  Future<void> goForward() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    await channel?.invokeMethod('goForward', args);
+  }
+
+  @override
+  Future<bool> canGoForward() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<bool>('canGoForward', args) ?? false;
+  }
+
+  @override
+  Future<void> goBackOrForward({required int steps}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('steps', () => steps);
+    await channel?.invokeMethod('goBackOrForward', args);
+  }
+
+  @override
+  Future<bool> canGoBackOrForward({required int steps}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('steps', () => steps);
+    return await channel?.invokeMethod<bool>('canGoBackOrForward', args) ??
+        false;
+  }
+
+  @override
+  Future<void> goTo({required WebHistoryItem historyItem}) async {
+    var steps = historyItem.offset;
+    if (steps != null) {
+      await goBackOrForward(steps: steps);
+    }
+  }
+
+  @override
+  Future<bool> isLoading() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<bool>('isLoading', args) ?? false;
+  }
+
+  @override
+  Future<void> stopLoading() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    await channel?.invokeMethod('stopLoading', args);
+  }
+
+  @override
+  Future<dynamic> evaluateJavascript(
+      {required String source, ContentWorld? contentWorld}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('source', () => source);
+    args.putIfAbsent('contentWorld', () => contentWorld?.toMap());
+    var data = await channel?.invokeMethod('evaluateJavascript', args);
+    if (data != null) {
+      try {
+        // try to json decode the data coming from JavaScript
+        // otherwise return it as it is.
+        data = json.decode(data);
+      } catch (e) {}
+    }
+    return data;
+  }
+
+  @override
+  Future<void> injectJavascriptFileFromUrl(
+      {required WebUri urlFile,
+      ScriptHtmlTagAttributes? scriptHtmlTagAttributes}) async {
+    assert(urlFile.toString().isNotEmpty);
+    var id = scriptHtmlTagAttributes?.id;
+    if (scriptHtmlTagAttributes != null && id != null) {
+      _injectedScriptsFromURL[id] = scriptHtmlTagAttributes;
+    }
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('urlFile', () => urlFile.toString());
+    args.putIfAbsent(
+        'scriptHtmlTagAttributes', () => scriptHtmlTagAttributes?.toMap());
+    await channel?.invokeMethod('injectJavascriptFileFromUrl', args);
+  }
+
+  @override
+  Future<dynamic> injectJavascriptFileFromAsset(
+      {required String assetFilePath}) async {
+    String source = await rootBundle.loadString(assetFilePath);
+    return await evaluateJavascript(source: source);
+  }
+
+  @override
+  Future<void> injectCSSCode({required String source}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('source', () => source);
+    await channel?.invokeMethod('injectCSSCode', args);
+  }
+
+  @override
+  Future<void> injectCSSFileFromUrl(
+      {required WebUri urlFile,
+      CSSLinkHtmlTagAttributes? cssLinkHtmlTagAttributes}) async {
+    assert(urlFile.toString().isNotEmpty);
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('urlFile', () => urlFile.toString());
+    args.putIfAbsent(
+        'cssLinkHtmlTagAttributes', () => cssLinkHtmlTagAttributes?.toMap());
+    await channel?.invokeMethod('injectCSSFileFromUrl', args);
+  }
+
+  @override
+  Future<void> injectCSSFileFromAsset({required String assetFilePath}) async {
+    String source = await rootBundle.loadString(assetFilePath);
+    await injectCSSCode(source: source);
+  }
+
+  @override
+  void addJavaScriptHandler(
+      {required String handlerName,
+      required JavaScriptHandlerCallback callback}) {
+    assert(!_JAVASCRIPT_HANDLER_FORBIDDEN_NAMES.contains(handlerName),
+        '"$handlerName" is a forbidden name!');
+    this._javaScriptHandlersMap[handlerName] = (callback);
+  }
+
+  @override
+  JavaScriptHandlerCallback? removeJavaScriptHandler(
+      {required String handlerName}) {
+    return this._javaScriptHandlersMap.remove(handlerName);
+  }
+
+  @override
+  bool hasJavaScriptHandler({required String handlerName}) {
+    return this._javaScriptHandlersMap.containsKey(handlerName);
+  }
+
+  @override
+  Future<Uint8List?> takeScreenshot(
+      {ScreenshotConfiguration? screenshotConfiguration}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent(
+        'screenshotConfiguration', () => screenshotConfiguration?.toMap());
+    return await channel?.invokeMethod<Uint8List?>('takeScreenshot', args);
+  }
+
+  @override
+  @Deprecated('Use setSettings instead')
+  Future<void> setOptions({required InAppWebViewGroupOptions options}) async {
+    InAppWebViewSettings settings =
+        InAppWebViewSettings.fromMap(options.toMap()) ?? InAppWebViewSettings();
+    await setSettings(settings: settings);
+  }
+
+  @override
+  @Deprecated('Use getSettings instead')
+  Future<InAppWebViewGroupOptions?> getOptions() async {
+    InAppWebViewSettings? settings = await getSettings();
+
+    Map<dynamic, dynamic>? options = settings?.toMap();
+    if (options != null) {
+      options = options.cast<String, dynamic>();
+      return InAppWebViewGroupOptions.fromMap(options as Map<String, dynamic>);
+    }
+
+    return null;
+  }
+
+  @override
+  Future<void> setSettings({required InAppWebViewSettings settings}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+
+    args.putIfAbsent('settings', () => settings.toMap());
+    await channel?.invokeMethod('setSettings', args);
+  }
+
+  @override
+  Future<InAppWebViewSettings?> getSettings() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+
+    Map<dynamic, dynamic>? settings =
+        await channel?.invokeMethod('getSettings', args);
+    if (settings != null) {
+      settings = settings.cast<String, dynamic>();
+      return InAppWebViewSettings.fromMap(settings as Map<String, dynamic>);
+    }
+
+    return null;
+  }
+
+  @override
+  Future<WebHistory?> getCopyBackForwardList() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    Map<String, dynamic>? result =
+        (await channel?.invokeMethod('getCopyBackForwardList', args))
+            ?.cast<String, dynamic>();
+    return WebHistory.fromMap(result);
+  }
+
+  @override
+  @Deprecated("Use InAppWebViewController.clearAllCache instead")
+  Future<void> clearCache() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    await channel?.invokeMethod('clearCache', args);
+  }
+
+  @override
+  @Deprecated("Use FindInteractionController.findAll instead")
+  Future<void> findAllAsync({required String find}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('find', () => find);
+    await channel?.invokeMethod('findAll', args);
+  }
+
+  @override
+  @Deprecated("Use FindInteractionController.findNext instead")
+  Future<void> findNext({required bool forward}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('forward', () => forward);
+    await channel?.invokeMethod('findNext', args);
+  }
+
+  @override
+  @Deprecated("Use FindInteractionController.clearMatches instead")
+  Future<void> clearMatches() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    await channel?.invokeMethod('clearMatches', args);
+  }
+
+  @override
+  @Deprecated("Use tRexRunnerHtml instead")
+  Future<String> getTRexRunnerHtml() async {
+    return await tRexRunnerHtml;
+  }
+
+  @override
+  @Deprecated("Use tRexRunnerCss instead")
+  Future<String> getTRexRunnerCss() async {
+    return await tRexRunnerCss;
+  }
+
+  @override
+  Future<void> scrollTo(
+      {required int x, required int y, bool animated = false}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('x', () => x);
+    args.putIfAbsent('y', () => y);
+    args.putIfAbsent('animated', () => animated);
+    await channel?.invokeMethod('scrollTo', args);
+  }
+
+  @override
+  Future<void> scrollBy(
+      {required int x, required int y, bool animated = false}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('x', () => x);
+    args.putIfAbsent('y', () => y);
+    args.putIfAbsent('animated', () => animated);
+    await channel?.invokeMethod('scrollBy', args);
+  }
+
+  @override
+  Future<void> pauseTimers() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    await channel?.invokeMethod('pauseTimers', args);
+  }
+
+  @override
+  Future<void> resumeTimers() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    await channel?.invokeMethod('resumeTimers', args);
+  }
+
+  @override
+  Future<OhosPrintJobController?> printCurrentPage(
+      {PrintJobSettings? settings}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent("settings", () => settings?.toMap());
+    String? jobId =
+        await channel?.invokeMethod<String?>('printCurrentPage', args);
+    if (jobId != null) {
+      return OhosPrintJobController(
+          PlatformPrintJobControllerCreationParams(id: jobId));
+    }
+    return null;
+  }
+
+  @override
+  Future<int?> getContentHeight() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    var height = await channel?.invokeMethod('getContentHeight', args);
+    if (height == null || height == 0) {
+      // try to use javascript
+      var scrollHeight = await evaluateJavascript(
+          source: "document.documentElement.scrollHeight;");
+      if (scrollHeight != null && scrollHeight is num) {
+        height = scrollHeight.toInt();
+      }
+    }
+    return height;
+  }
+
+  @override
+  Future<int?> getContentWidth() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    var height = await channel?.invokeMethod('getContentWidth', args);
+    if (height == null || height == 0) {
+      // try to use javascript
+      var scrollHeight = await evaluateJavascript(
+          source: "document.documentElement.scrollWidth;");
+      if (scrollHeight != null && scrollHeight is num) {
+        height = scrollHeight.toInt();
+      }
+    }
+    return height;
+  }
+
+  @override
+  Future<void> zoomBy(
+      {required double zoomFactor,
+      @Deprecated('Use animated instead') bool? iosAnimated,
+      bool animated = false}) async {
+    assert(zoomFactor > 0.01 && zoomFactor <= 100.0);
+
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('zoomFactor', () => zoomFactor);
+    args.putIfAbsent('animated', () => iosAnimated ?? animated);
+    return await channel?.invokeMethod('zoomBy', args);
+  }
+
+  @override
+  Future<WebUri?> getOriginalUrl() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    String? url = await channel?.invokeMethod<String?>('getOriginalUrl', args);
+    return url != null ? WebUri(url) : null;
+  }
+
+  @override
+  Future<double?> getZoomScale() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<double?>('getZoomScale', args);
+  }
+
+  @override
+  @Deprecated('Use getZoomScale instead')
+  Future<double?> getScale() async {
+    return await getZoomScale();
+  }
+
+  @override
+  Future<String?> getSelectedText() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<String?>('getSelectedText', args);
+  }
+
+  @override
+  Future<InAppWebViewHitTestResult?> getHitTestResult() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    Map<dynamic, dynamic>? hitTestResultMap =
+        await channel?.invokeMethod('getHitTestResult', args);
+
+    if (hitTestResultMap == null) {
+      return null;
+    }
+
+    hitTestResultMap = hitTestResultMap.cast<String, dynamic>();
+
+    InAppWebViewHitTestResultType? type =
+        InAppWebViewHitTestResultType.fromNativeValue(
+            hitTestResultMap["type"]?.toInt());
+    String? extra = hitTestResultMap["extra"];
+    return InAppWebViewHitTestResult(type: type, extra: extra);
+  }
+
+  @override
+  Future<void> clearFocus() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod('clearFocus', args);
+  }
+
+  @override
+  Future<void> setContextMenu(ContextMenu? contextMenu) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent("contextMenu", () => contextMenu?.toMap());
+    await channel?.invokeMethod('setContextMenu', args);
+    _inAppBrowser?.setContextMenu(contextMenu);
+  }
+
+  @override
+  Future<RequestFocusNodeHrefResult?> requestFocusNodeHref() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    Map<dynamic, dynamic>? result =
+        await channel?.invokeMethod('requestFocusNodeHref', args);
+    return result != null
+        ? RequestFocusNodeHrefResult(
+            url: result['url'] != null ? WebUri(result['url']) : null,
+            title: result['title'],
+            src: result['src'],
+          )
+        : null;
+  }
+
+  @override
+  Future<RequestImageRefResult?> requestImageRef() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    Map<dynamic, dynamic>? result =
+        await channel?.invokeMethod('requestImageRef', args);
+    return result != null
+        ? RequestImageRefResult(
+            url: result['url'] != null ? WebUri(result['url']) : null,
+          )
+        : null;
+  }
+
+  @override
+  Future<List<MetaTag>> getMetaTags() async {
+    List<MetaTag> metaTags = [];
+
+    List<Map<dynamic, dynamic>>? metaTagList =
+        (await evaluateJavascript(source: """
+(function() {
+  var metaTags = [];
+  var metaTagNodes = document.head.getElementsByTagName('meta');
+  for (var i = 0; i < metaTagNodes.length; i++) {
+    var metaTagNode = metaTagNodes[i];
+    
+    var otherAttributes = metaTagNode.getAttributeNames();
+    var nameIndex = otherAttributes.indexOf("name");
+    if (nameIndex !== -1) otherAttributes.splice(nameIndex, 1);
+    var contentIndex = otherAttributes.indexOf("content");
+    if (contentIndex !== -1) otherAttributes.splice(contentIndex, 1);
+    
+    var attrs = [];
+    for (var j = 0; j < otherAttributes.length; j++) {
+      var otherAttribute = otherAttributes[j];
+      attrs.push(
+        {
+          name: otherAttribute,
+          value: metaTagNode.getAttribute(otherAttribute)
+        }
+      );
+    }
+
+    metaTags.push(
+      {
+        name: metaTagNode.name,
+        content: metaTagNode.content,
+        attrs: attrs
+      }
+    );
+  }
+  return metaTags;
+})();
+    """))?.cast<Map<dynamic, dynamic>>();
+
+    if (metaTagList == null) {
+      return metaTags;
+    }
+
+    for (var metaTag in metaTagList) {
+      var attrs = <MetaTagAttribute>[];
+
+      for (var metaTagAttr in metaTag["attrs"]) {
+        attrs.add(MetaTagAttribute(
+            name: metaTagAttr["name"], value: metaTagAttr["value"]));
+      }
+
+      metaTags.add(MetaTag(
+          name: metaTag["name"], content: metaTag["content"], attrs: attrs));
+    }
+
+    return metaTags;
+  }
+
+  @override
+  Future<Color?> getMetaThemeColor() async {
+    Color? themeColor;
+
+    try {
+      Map<String, dynamic> args = <String, dynamic>{};
+      themeColor = UtilColor.fromStringRepresentation(
+          await channel?.invokeMethod('getMetaThemeColor', args));
+      return themeColor;
+    } catch (e) {
+      // not implemented
+    }
+
+    // try using javascript
+    var metaTags = await getMetaTags();
+    MetaTag? metaTagThemeColor;
+
+    for (var metaTag in metaTags) {
+      if (metaTag.name == "theme-color") {
+        metaTagThemeColor = metaTag;
+        break;
+      }
+    }
+
+    if (metaTagThemeColor == null) {
+      return null;
+    }
+
+    var colorValue = metaTagThemeColor.content;
+
+    themeColor = colorValue != null
+        ? UtilColor.fromStringRepresentation(colorValue)
+        : null;
+
+    return themeColor;
+  }
+
+  @override
+  Future<int?> getScrollX() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<int?>('getScrollX', args);
+  }
+
+  @override
+  Future<int?> getScrollY() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<int?>('getScrollY', args);
+  }
+
+  @override
+  Future<SslCertificate?> getCertificate() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    Map<String, dynamic>? sslCertificateMap =
+        (await channel?.invokeMethod('getCertificate', args))
+            ?.cast<String, dynamic>();
+    return SslCertificate.fromMap(sslCertificateMap);
+  }
+
+  @override
+  Future<void> addUserScript({required UserScript userScript}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('userScript', () => userScript.toMap());
+    if (!(_userScripts[userScript.injectionTime]?.contains(userScript) ??
+        false)) {
+      _userScripts[userScript.injectionTime]?.add(userScript);
+      await channel?.invokeMethod('addUserScript', args);
+    }
+  }
+
+  @override
+  Future<void> addUserScripts({required List<UserScript> userScripts}) async {
+    for (var i = 0; i < userScripts.length; i++) {
+      await addUserScript(userScript: userScripts[i]);
+    }
+  }
+
+  @override
+  Future<bool> removeUserScript({required UserScript userScript}) async {
+    var index = _userScripts[userScript.injectionTime]?.indexOf(userScript);
+    if (index == null || index == -1) {
+      return false;
+    }
+
+    _userScripts[userScript.injectionTime]?.remove(userScript);
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('userScript', () => userScript.toMap());
+    args.putIfAbsent('index', () => index);
+    await channel?.invokeMethod('removeUserScript', args);
+
+    return true;
+  }
+
+  @override
+  Future<void> removeUserScriptsByGroupName({required String groupName}) async {
+    final List<UserScript> userScriptsAtDocumentStart = List.from(
+        _userScripts[UserScriptInjectionTime.AT_DOCUMENT_START] ?? []);
+    for (final userScript in userScriptsAtDocumentStart) {
+      if (userScript.groupName == groupName) {
+        _userScripts[userScript.injectionTime]?.remove(userScript);
+      }
+    }
+
+    final List<UserScript> userScriptsAtDocumentEnd =
+        List.from(_userScripts[UserScriptInjectionTime.AT_DOCUMENT_END] ?? []);
+    for (final userScript in userScriptsAtDocumentEnd) {
+      if (userScript.groupName == groupName) {
+        _userScripts[userScript.injectionTime]?.remove(userScript);
+      }
+    }
+
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('groupName', () => groupName);
+    await channel?.invokeMethod('removeUserScriptsByGroupName', args);
+  }
+
+  @override
+  Future<void> removeUserScripts(
+      {required List<UserScript> userScripts}) async {
+    for (final userScript in userScripts) {
+      await removeUserScript(userScript: userScript);
+    }
+  }
+
+  @override
+  Future<void> removeAllUserScripts() async {
+    _userScripts[UserScriptInjectionTime.AT_DOCUMENT_START]?.clear();
+    _userScripts[UserScriptInjectionTime.AT_DOCUMENT_END]?.clear();
+
+    Map<String, dynamic> args = <String, dynamic>{};
+    await channel?.invokeMethod('removeAllUserScripts', args);
+  }
+
+  @override
+  bool hasUserScript({required UserScript userScript}) {
+    return _userScripts[userScript.injectionTime]?.contains(userScript) ??
+        false;
+  }
+
+  @override
+  Future<CallAsyncJavaScriptResult?> callAsyncJavaScript(
+      {required String functionBody,
+      Map<String, dynamic> arguments = const <String, dynamic>{},
+      ContentWorld? contentWorld}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('functionBody', () => functionBody);
+    args.putIfAbsent('arguments', () => arguments);
+    args.putIfAbsent('contentWorld', () => contentWorld?.toMap());
+    var data = await channel?.invokeMethod('callAsyncJavaScript', args);
+    if (data == null) {
+      return null;
+    }
+    data = json.decode(data);
+    return CallAsyncJavaScriptResult(
+        value: data["value"], error: data["error"]);
+  }
+
+  @override
+  Future<String?> saveWebArchive(
+      {required String filePath, bool autoname = false}) async {
+    if (!autoname) {
+      assert(filePath.endsWith("." + WebArchiveFormat.MHT.toNativeValue()));
+    }
+
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent("filePath", () => filePath);
+    args.putIfAbsent("autoname", () => autoname);
+    return await channel?.invokeMethod<String?>('saveWebArchive', args);
+  }
+
+  @override
+  Future<bool> isSecureContext() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<bool>('isSecureContext', args) ?? false;
+  }
+
+  @override
+  Future<OhosWebMessageChannel?> createWebMessageChannel() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    Map<String, dynamic>? result =
+        (await channel?.invokeMethod('createWebMessageChannel', args))
+            ?.cast<String, dynamic>();
+    final webMessageChannel = OhosWebMessageChannel.static().fromMap(result);
+    if (webMessageChannel != null) {
+      _webMessageChannels.add(webMessageChannel);
+    }
+    return webMessageChannel;
+  }
+
+  @override
+  Future<void> postWebMessage(
+      {required WebMessage message, WebUri? targetOrigin}) async {
+    if (targetOrigin == null) {
+      targetOrigin = WebUri('');
+    }
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('message', () => message.toMap());
+    args.putIfAbsent('targetOrigin', () => targetOrigin.toString());
+    await channel?.invokeMethod('postWebMessage', args);
+  }
+
+  @override
+  Future<void> addWebMessageListener(
+      PlatformWebMessageListener webMessageListener) async {
+    assert(!_webMessageListeners.contains(webMessageListener),
+        "${webMessageListener} was already added.");
+    assert(
+        !_webMessageListenerObjNames
+            .contains(webMessageListener.params.jsObjectName),
+        "jsObjectName ${webMessageListener.params.jsObjectName} was already added.");
+    _webMessageListeners.add(webMessageListener as OhosWebMessageListener);
+    _webMessageListenerObjNames.add(webMessageListener.params.jsObjectName);
+
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('webMessageListener', () => webMessageListener.toMap());
+    await channel?.invokeMethod('addWebMessageListener', args);
+  }
+
+  @override
+  bool hasWebMessageListener(PlatformWebMessageListener webMessageListener) {
+    return _webMessageListeners.contains(webMessageListener) ||
+        _webMessageListenerObjNames
+            .contains(webMessageListener.params.jsObjectName);
+  }
+
+  @override
+  Future<bool> canScrollVertically() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<bool>('canScrollVertically', args) ??
+        false;
+  }
+
+  @override
+  Future<bool> canScrollHorizontally() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<bool>('canScrollHorizontally', args) ??
+        false;
+  }
+
+  @override
+  Future<bool> startSafeBrowsing() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<bool>('startSafeBrowsing', args) ??
+        false;
+  }
+
+  @override
+  Future<void> clearSslPreferences() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    await channel?.invokeMethod('clearSslPreferences', args);
+  }
+
+  @override
+  Future<void> pause() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    await channel?.invokeMethod('pause', args);
+  }
+
+  @override
+  Future<void> resume() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    await channel?.invokeMethod('resume', args);
+  }
+
+  @override
+  Future<bool> pageDown({required bool bottom}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent("bottom", () => bottom);
+    return await channel?.invokeMethod<bool>('pageDown', args) ?? false;
+  }
+
+  @override
+  Future<bool> pageUp({required bool top}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent("top", () => top);
+    return await channel?.invokeMethod<bool>('pageUp', args) ?? false;
+  }
+
+  @override
+  Future<bool> zoomIn() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<bool>('zoomIn', args) ?? false;
+  }
+
+  @override
+  Future<bool> zoomOut() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<bool>('zoomOut', args) ?? false;
+  }
+
+  @override
+  Future<void> clearHistory() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod('clearHistory', args);
+  }
+
+  @override
+  Future<bool> isInFullscreen() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod<bool>('isInFullscreen', args) ?? false;
+  }
+
+  @override
+  Future<void> clearFormData() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await channel?.invokeMethod('clearFormData', args);
+  }
+
+  @override
+  Future<String> getDefaultUserAgent() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await _staticChannel.invokeMethod<String>(
+            'getDefaultUserAgent', args) ??
+        '';
+  }
+
+  @override
+  Future<void> clearClientCertPreferences() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    await _staticChannel.invokeMethod('clearClientCertPreferences', args);
+  }
+
+  @override
+  Future<WebUri?> getSafeBrowsingPrivacyPolicyUrl() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    String? url = await _staticChannel.invokeMethod(
+        'getSafeBrowsingPrivacyPolicyUrl', args);
+    return url != null ? WebUri(url) : null;
+  }
+
+  @override
+  @Deprecated("Use setSafeBrowsingAllowlist instead")
+  Future<bool> setSafeBrowsingWhitelist({required List<String> hosts}) async {
+    return await setSafeBrowsingAllowlist(hosts: hosts);
+  }
+
+  @override
+  Future<bool> setSafeBrowsingAllowlist({required List<String> hosts}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('hosts', () => hosts);
+    return await _staticChannel.invokeMethod<bool>(
+            'setSafeBrowsingAllowlist', args) ??
+        false;
+  }
+
+  @override
+  Future<WebViewPackageInfo?> getCurrentWebViewPackage() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    Map<String, dynamic>? packageInfo =
+        (await _staticChannel.invokeMethod('getCurrentWebViewPackage', args))
+            ?.cast<String, dynamic>();
+    return WebViewPackageInfo.fromMap(packageInfo);
+  }
+
+  @override
+  Future<void> setWebContentsDebuggingEnabled(bool debuggingEnabled) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('debuggingEnabled', () => debuggingEnabled);
+    return await _staticChannel.invokeMethod(
+        'setWebContentsDebuggingEnabled', args);
+  }
+
+  @override
+  Future<String?> getVariationsHeader() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await _staticChannel.invokeMethod<String?>(
+        'getVariationsHeader', args);
+  }
+
+  @override
+  Future<bool> isMultiProcessEnabled() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    return await _staticChannel.invokeMethod<bool>(
+            'isMultiProcessEnabled', args) ??
+        false;
+  }
+
+  @override
+  Future<void> disableWebView() async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    await _staticChannel.invokeMethod('disableWebView', args);
+  }
+
+  @override
+  Future<void> disposeKeepAlive(InAppWebViewKeepAlive keepAlive) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('keepAliveId', () => keepAlive.id);
+    await _staticChannel.invokeMethod('disposeKeepAlive', args);
+    _keepAliveMap[keepAlive] = null;
+  }
+
+  @override
+  Future<void> clearAllCache({bool includeDiskFiles = true}) async {
+    Map<String, dynamic> args = <String, dynamic>{};
+    args.putIfAbsent('includeDiskFiles', () => includeDiskFiles);
+    await _staticChannel.invokeMethod('clearAllCache', args);
+  }
+
+  @override
+  Future<String> get tRexRunnerHtml async => await rootBundle.loadString(
+      'packages/flutter_inappwebview/assets/t_rex_runner/t-rex.html');
+
+  @override
+  Future<String> get tRexRunnerCss async => await rootBundle.loadString(
+      'packages/flutter_inappwebview/assets/t_rex_runner/t-rex.css');
+
+  @override
+  dynamic getViewId() {
+    return id;
+  }
+
+  @override
+  void dispose({bool isKeepAlive = false}) {
+    disposeChannel(removeMethodCallHandler: !isKeepAlive);
+    _inAppBrowser = null;
+    webStorage.dispose();
+    if (!isKeepAlive) {
+      _controllerFromPlatform = null;
+      _javaScriptHandlersMap.clear();
+      _userScripts.clear();
+      _webMessageListenerObjNames.clear();
+      _injectedScriptsFromURL.clear();
+      for (final webMessageChannel in _webMessageChannels) {
+        webMessageChannel.dispose();
+      }
+      _webMessageChannels.clear();
+      for (final webMessageListener in _webMessageListeners) {
+        webMessageListener.dispose();
+      }
+      _webMessageListeners.clear();
+    }
+  }
 }
 
 extension InternalInAppWebViewController on OhosInAppWebViewController {
