@@ -23,9 +23,18 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   flutter_downloader: 1.11.8
-  path_provider: 2.1.4
-  permission_handler: 11.3.1
-  url_launcher: 6.3.0
+  path_provider:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_packages.git
+      path: packages/path_provider/path_provider
+  permission_handler: 
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_permission_handler.git
+      path: permission_handler
+  url_launcher: 
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_packages.git
+      path: packages/url_launcher/url_launcher
   pointer_interceptor: ^0.10.1+2
   # mime: ^1.0.4
   # connectivity: ^0.4.5+6
@@ -43,6 +52,16 @@ dependency_overrides:
     path: ../../flutter_inappwebview_macos
   flutter_inappwebview_web:
     path: ../../flutter_inappwebview_web
+  flutter_inappwebview_ohos:
+    path: ../../flutter_inappwebview_ohos
+  path_provider_ohos:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_packages.git
+      path: packages/path_provider/path_provider_ohos
+  url_launcher_ohos: 
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_packages.git
+      path: packages/url_launcher/url_launcher_ohos
   flutter_inappwebview_windows:
     path: ../../flutter_inappwebview_windows
 
