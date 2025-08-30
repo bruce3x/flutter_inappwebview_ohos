@@ -210,5 +210,5 @@ export function buildOhosWebView(params: Params) {
     params: params,
     controller: (params.platformView as FlutterWebView).getController(),
     inAppWebView: (params.platformView as FlutterWebView).getWebView()
-  })
+  }).backgroundColor(Color.Transparent)
 }
