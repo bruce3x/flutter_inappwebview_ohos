@@ -182,6 +182,7 @@ export struct OhosWebView {
       .layoutMode(this.inAppWebView!.customSettings.layoutMode)
       .enableNativeEmbedMode(this.inAppWebView!.customSettings.enableNativeEmbedMode)
       .javaScriptOnDocumentStart(this.startScripts)
+      .backgroundColor(this.inAppWebView!.customSettings.transparentBackground ? Color.Transparent : Color.White)
   }
 
   private  setPathAllowingUniversalAccess(){
