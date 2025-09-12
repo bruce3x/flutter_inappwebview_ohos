@@ -27,6 +27,24 @@ import { BusinessError } from '@kit.BasicServicesKit';
 export struct OhosWebView {
   @Prop params: Params;
   controller: web_webview.WebviewController = new web_webview.WebviewController()
+  schemeHandler: web_webview.WebSchemeHandler = new web_webview.WebSchemeHandler();
+  static readonly schemeArray = [
+    'snssdk1128',
+    'sinaweibo',
+    'xhsdiscover',
+    'bilibili',
+    'kwai',
+    'weixin',
+    'mqqapi',
+    'alipays',
+    'upwallet',
+    'openapp.jdmobile',
+    'imeituan',
+    'pinduoduo',
+    'tbopen',
+    'amapuri',
+    'wemeet'
+  ];
   inAppWebView: InAppWebView | null = null
   @State isRefreshing: boolean = false
   @State isEnableRefresh: boolean = false
@@ -90,6 +108,7 @@ export struct OhosWebView {
       .onControllerAttached(()=>{
         this.setPathAllowingUniversalAccess()
         this.inAppWebView!.onControllerAttached()
+        this.setWebSchemeHandler();
       })
       .onAlert(this.inAppWebView!.inAppWebViewClient?.onAlert)
       .onBeforeUnload(this.inAppWebView!.inAppWebViewClient?.onBeforeUnload)
@@ -201,6 +220,16 @@ export struct OhosWebView {
       }catch (error) {
         console.info(`setPathAllowingUniversalAccess error Code：${(error as BusinessError).code} ; msg：${(error as BusinessError).message}`)
       }
+    }
+  }
+
+  private setWebSchemeHandler() {
+    this.schemeHandler.onRequestStart((request: web_webview.WebSchemeHandlerRequest,
+      resourceHandler: web_webview.WebResourceHandler) => {
+      return true;
+    })
+    for (let scheme of OhosWebView.schemeArray) {
+      this.controller.setWebSchemeHandler(scheme, this.schemeHandler);
     }
   }
 }
