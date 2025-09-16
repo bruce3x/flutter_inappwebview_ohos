@@ -24,28 +24,32 @@ dependencies:
     git:
       url: "https://gitcode.com/openharmony-sig/flutter_inappwebview.git"
       path: "flutter_inappwebview_platform_interface"
+      ref: "br_v6.1.5_ohos"
   flutter_inappwebview_android:
     git:
       url: "https://gitcode.com/openharmony-sig/flutter_inappwebview.git"
       path: "flutter_inappwebview_android"
+      ref: "br_v6.1.5_ohos"
   flutter_inappwebview_ios:
     git:
       url: "https://gitcode.com/openharmony-sig/flutter_inappwebview.git"
       path: "flutter_inappwebview_ios"
+      ref: "br_v6.1.5_ohos"
   flutter_inappwebview_macos:
     git:
       url: "https://gitcode.com/openharmony-sig/flutter_inappwebview.git"
       path: "flutter_inappwebview_macos"
+      ref: "br_v6.1.5_ohos"
   flutter_inappwebview_web:
     git:
       url: "https://gitcode.com/openharmony-sig/flutter_inappwebview.git"
       path: "flutter_inappwebview_web"
+      ref: "br_v6.1.5_ohos"
   flutter_inappwebview_ohos:
     git:
       url: "https://gitcode.com/openharmony-sig/flutter_inappwebview.git"
       path: "flutter_inappwebview_ohos"
-
-
+      ref: "br_v6.1.5_ohos"
 
 dev_dependencies:
   flutter_test:

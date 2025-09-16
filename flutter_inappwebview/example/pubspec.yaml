@@ -25,7 +25,7 @@ dependencies:
   flutter_downloader: 1.11.8
   path_provider:
     git:
-      url: https://gitcode.com/openharmony-sig/flutter_packages.git
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
       path: packages/path_provider/path_provider
   permission_handler: 
     git:
@@ -33,7 +33,7 @@ dependencies:
       path: permission_handler
   url_launcher: 
     git:
-      url: https://gitcode.com/openharmony-sig/flutter_packages.git
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
       path: packages/url_launcher/url_launcher
   pointer_interceptor: ^0.10.1+2
   # mime: ^1.0.4
@@ -56,11 +56,11 @@ dependency_overrides:
     path: ../../flutter_inappwebview_ohos
   path_provider_ohos:
     git:
-      url: https://gitcode.com/openharmony-sig/flutter_packages.git
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
       path: packages/path_provider/path_provider_ohos
   url_launcher_ohos: 
     git:
-      url: https://gitcode.com/openharmony-sig/flutter_packages.git
+      url: https://gitcode.com/openharmony-tpc/flutter_packages.git
       path: packages/url_launcher/url_launcher_ohos
   flutter_inappwebview_windows:
     path: ../../flutter_inappwebview_windows
