@@ -20,12 +20,31 @@ import { Params } from '@ohos/flutter_ohos/src/main/ets/plugin/platform/Platform
 import { FlutterWebView } from './FlutterWebView'
 import InAppWebView from './InAppWebView'
 import EventConstant from '../../EventConstant'
-import { JSON } from '@kit.ArkTS';
+import { JSON, List } from '@kit.ArkTS';
+import { BusinessError } from '@kit.BasicServicesKit';
 
 @Component
 export struct OhosWebView {
   @Prop params: Params;
   controller: web_webview.WebviewController = new web_webview.WebviewController()
+  schemeHandler: web_webview.WebSchemeHandler = new web_webview.WebSchemeHandler();
+  static readonly schemeArray = [
+    'snssdk1128',
+    'sinaweibo',
+    'xhsdiscover',
+    'bilibili',
+    'kwai',
+    'weixin',
+    'mqqapi',
+    'alipays',
+    'upwallet',
+    'openapp.jdmobile',
+    'imeituan',
+    'pinduoduo',
+    'tbopen',
+    'amapuri',
+    'wemeet'
+  ];
   inAppWebView: InAppWebView | null = null
   @State isRefreshing: boolean = false
   @State isEnableRefresh: boolean = false
@@ -86,7 +105,11 @@ export struct OhosWebView {
         renderMode: RenderMode.SYNC_RENDER
       })
       .keyboardAvoidMode(WebKeyboardAvoidMode.RESIZE_VISUAL)
-      .onControllerAttached(this.inAppWebView!.onControllerAttached)
+      .onControllerAttached(()=>{
+        this.setPathAllowingUniversalAccess()
+        this.inAppWebView!.onControllerAttached()
+        this.setWebSchemeHandler();
+      })
       .onAlert(this.inAppWebView!.inAppWebViewClient?.onAlert)
       .onBeforeUnload(this.inAppWebView!.inAppWebViewClient?.onBeforeUnload)
       .onConfirm(this.inAppWebView!.inAppWebViewClient?.onConfirm)
@@ -157,7 +180,7 @@ export struct OhosWebView {
       .multiWindowAccess(this.inAppWebView!.customSettings.multiWindowAccess)
       .horizontalScrollBarAccess(this.inAppWebView!.customSettings.horizontalScrollBarAccess)
       .verticalScrollBarAccess(this.inAppWebView!.customSettings.verticalScrollBarAccess)
-      .cacheMode(this.cacheEnabled ? this.inAppWebView!.customSettings.cacheMode : CacheMode.None)
+      .cacheMode(this.cacheEnabled ? this.inAppWebView!.customSettings.cacheMode : CacheMode.Online)
       .textZoomRatio(this.inAppWebView!.customSettings.textZoomRatio)
       .initialScale(this.inAppWebView!.customSettings.initialScale)
       .blockNetwork(this.inAppWebView!.customSettings.blockNetwork)
@@ -178,6 +201,36 @@ export struct OhosWebView {
       .layoutMode(this.inAppWebView!.customSettings.layoutMode)
       .enableNativeEmbedMode(this.inAppWebView!.customSettings.enableNativeEmbedMode)
       .javaScriptOnDocumentStart(this.startScripts)
+      .backgroundColor(this.inAppWebView!.customSettings.transparentBackground ? Color.Transparent : Color.White)
+  }
+
+  private  setPathAllowingUniversalAccess(){
+    if(this.inAppWebView!.customSettings.allowFileAccessFromFileURLs){
+      try {
+        const appFilesDirPath = `${getContext().getApplicationContext().filesDir}/flutter`
+        const filesDirPath = `${getContext().filesDir}/flutter`
+        const resourceDirPath = this.getUIContext().getHostContext()?.resourceDir;
+        const accessList = new List<string>()
+        accessList.add(appFilesDirPath)
+        accessList.add(filesDirPath)
+        if(resourceDirPath){
+          accessList.add(resourceDirPath)
+        }
+        this.controller.setPathAllowingUniversalAccess(accessList.convertToArray())
+      }catch (error) {
+        console.info(`setPathAllowingUniversalAccess error Code：${(error as BusinessError).code} ; msg：${(error as BusinessError).message}`)
+      }
+    }
+  }
+
+  private setWebSchemeHandler() {
+    this.schemeHandler.onRequestStart((request: web_webview.WebSchemeHandlerRequest,
+      resourceHandler: web_webview.WebResourceHandler) => {
+      return true;
+    })
+    for (let scheme of OhosWebView.schemeArray) {
+      this.controller.setWebSchemeHandler(scheme, this.schemeHandler);
+    }
   }
 }
 
@@ -187,5 +240,5 @@ export function buildOhosWebView(params: Params) {
     params: params,
     controller: (params.platformView as FlutterWebView).getController(),
     inAppWebView: (params.platformView as FlutterWebView).getWebView()
-  })
+  }).backgroundColor(Color.Transparent)
 }
