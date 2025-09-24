@@ -49,11 +49,7 @@ export class InAppWebViewManager extends ChannelDelegateImpl {
   onMethodCall(call: MethodCall, result: MethodResult): void {
     switch (call.method) {
       case "getDefaultUserAgent":
-        if (this.plugin != null) {
-          result.success(this.controller.getUserAgent());
-        } else {
-          result.success(null);
-        }
+        result.success(web_webview.WebviewController.getDefaultUserAgent())
         break;
       case "clearClientCertPreferences":
         try{
