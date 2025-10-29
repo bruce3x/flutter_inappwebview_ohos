@@ -327,15 +327,27 @@ export default class InAppWebViewClient {
         try {
           let response = this.inAppWebView.channelDelegate.shouldInterceptRequest(request);
           if (response != null) {
-            const uint8 = new Uint8Array(response.getData());
-            let data = util.TextDecoder.create().decodeToString(uint8);
             let webResourceResponse = new WebResourceResponse();
-            webResourceResponse.setResponseData(data)
-            webResourceResponse.setResponseMimeType(response.getContentType())
-            webResourceResponse.setResponseEncoding(response.getContentEncoding())
-            webResourceResponse.setResponseCode(response.getStatusCode())
-            webResourceResponse.setReasonMessage(response.getReasonPhrase())
-            webResourceResponse.setResponseHeader(response.getHeaderArray())
+            if(response.getData()){
+              const uint8 = new Uint8Array(response.getData());
+              let data = util.TextDecoder.create().decodeToString(uint8);
+              webResourceResponse.setResponseData(data)
+            }
+            if(response.getContentType()){
+              webResourceResponse.setResponseMimeType(response.getContentType())
+            }
+            if(response.getContentEncoding()){
+              webResourceResponse.setResponseEncoding(response.getContentEncoding())
+            }
+            if(response.getStatusCode()){
+              webResourceResponse.setResponseCode(response.getStatusCode())
+            }
+            if(response.getReasonPhrase()){
+              webResourceResponse.setReasonMessage(response.getReasonPhrase())
+            }
+            if(response.getHeaders()){
+              webResourceResponse.setResponseHeader(response.getHeaderArray())
+            }
             webResourceResponse.setResponseIsReady(true)
             return webResourceResponse
           }
