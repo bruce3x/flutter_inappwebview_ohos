@@ -57,40 +57,40 @@ This document is verified based on the following versions:
 
 | Name                | Description                         | Type     | Input | Output | ohos Support |
 |---------------------|-------------------------------------|----------|-------|--------|--------------|
-| key                 | Flutter framework base identifier   | Key      | /     | Key    | yes         |
-| controllerFromPlatform | Callback to get WebView controller from platform | function | PlatformInAppWebViewController controller | void | yes         |
+| key                 | Flutter framework base identifier   | Key      | /     | Key    | yes          |
+| controllerFromPlatform | Callback to get WebView controller from platform | function | PlatformInAppWebViewController controller | void | yes          |
 | windowId            | Window ID identifier               | int      | /     | int    | no           |
 | initialUrlRequest   | Initial URLRequest to load         | WebUri   | /     | WebUri | yes          |
 | initialFile         | Initial local file path to load    | String   | /     | String | yes          |
 | initialData         | Initial HTML data to load          | InAppWebViewInitialData | / | InAppWebViewInitialData | yes          |
 | onWebViewCreated    | WebView creation event callback    | function | InAppWebViewController controller | void | yes          |
-| onLoadStart         | URL loading start event callback   | function | InAppWebViewController controller, WebUri? url | void | partially    |
+| onLoadStart         | URL loading start event callback   | function | InAppWebViewController controller, WebUri? url | void | yes          |
 | onLoadStop          | URL loading completion callback    | function | InAppWebViewController controller, WebUri? url | void | yes          |
-| onReceivedError     | Loading error reception callback   | function | InAppWebViewController controller, WebUri? url, WebResourceError error | void | partially    |
-| onReceivedHttpError | HTTP error reception callback      | function | InAppWebViewController controller, WebUri? url, WebResourceResponse response | void | partially    |
+| onReceivedError     | Loading error reception callback   | function | InAppWebViewController controller, WebUri? url, WebResourceError error | void | yes          |
+| onReceivedHttpError | HTTP error reception callback      | function | InAppWebViewController controller, WebUri? url, WebResourceResponse response | void | yes          |
 | shouldOverrideUrlLoading | URL loading interception callback | function | InAppWebViewController controller, NavigationAction navigationAction | Future<NavigationActionPolicy?> | yes          |
 | onConsoleMessage    | Console message callback           | function | InAppWebViewController controller, ConsoleMessage consoleMessage | void | yes          |
 | onProgressChanged   | Loading progress change callback   | function | InAppWebViewController controller, int progress | void | yes          |
 | onPermissionRequest | Permission request callback (camera/location, etc.) | function | InAppWebViewController controller, PermissionRequest permissionRequest | void | yes          |
 | onSafeBrowsingHit   | Safe browsing interception callback  | function | InAppWebViewController controller, WebUri? url, SafeBrowsingThreatType threatType | void | no           |
-| onZoomScaleChanged  | Zoom scale change callback         | function | InAppWebViewController controller, double scale | void | partially    |
+| onZoomScaleChanged  | Zoom scale change callback         | function | InAppWebViewController controller, double scale | void | yes          |
 | gestureRecognizers  | Gesture recognizer collection      | Set<Factory<OneSequenceGestureRecognizer>> | / | Set<Factory<OneSequenceGestureRecognizer>> | yes          |
 | keepAlive           | Whether to keep WebView alive      | InAppWebViewKeepAlive | / | InAppWebViewKeepAlive | no           |
-| onJsAlert           | JavaScript alert dialog callback   | function | InAppWebViewController controller, JsAlertRequest jsAlertRequest | void | partially    |
-| onJsConfirm         | JavaScript confirmation dialog callback | function | InAppWebViewController controller, JsConfirmRequest jsConfirmRequest | void | partially    |
-| onJsPrompt          | JavaScript prompt dialog callback  | function | InAppWebViewController controller, JsPromptRequest jsPromptRequest | void | partially    |
+| onJsAlert           | JavaScript alert dialog callback   | function | InAppWebViewController controller, JsAlertRequest jsAlertRequest | void | yes          |
+| onJsConfirm         | JavaScript confirmation dialog callback | function | InAppWebViewController controller, JsConfirmRequest jsConfirmRequest | void | yes          |
+| onJsPrompt          | JavaScript prompt dialog callback  | function | InAppWebViewController controller, JsPromptRequest jsPromptRequest | void | yes          |
 | onLoadResource      | Resource loading completion callback | function | InAppWebViewController controller, WebResourceResponse response | void | no           |
 | onDownloadStartRequest | File download start callback    | function | InAppWebViewController controller, DownloadStartRequest request | void | no           |
 | onCreateWindow      | Window creation request callback   | function | InAppWebViewController controller, CreateWindowRequest request | void | no           |
 | onCloseWindow       | Window closure request callback    | function | InAppWebViewController controller | void | no           |
 | onFormResubmission  | Form resubmission request          | function | InAppWebViewController controller, FormResubmissionAction action | void | no           |
 | onNavigationResponse| Navigation response handling       | function | InAppWebViewController controller, NavigationResponseAction action | void | no           |
-| onContentSizeChanged| Content size change callback       | function | InAppWebViewController controller, Size contentSize | void | partially    |
+| onContentSizeChanged| Content size change callback       | function | InAppWebViewController controller, Size contentSize | void | no           |
 | onOverScrolled      | Overscroll boundary callback       | function | InAppWebViewController controller, int scrollX, bool clampedX, int scrollY, bool clampedY | void | yes          |
 | onEnterFullscreen   | Fullscreen entry callback          | function | InAppWebViewController controller | void | no           |
 | onExitFullscreen    | Fullscreen exit callback           | function | InAppWebViewController controller | void | no           |
 | onPrintRequest      | Print request callback             | function | InAppWebViewController controller | void | no           |
-| onGeolocationPermissionsShowPrompt | Geolocation permission request | function | InAppWebViewController controller, String origin, bool allow | void | partially    |
+| onGeolocationPermissionsShowPrompt | Geolocation permission request | function | InAppWebViewController controller, String origin, bool allow | void | yes    |
 | shouldInterceptRequest | Request interception            | function | InAppWebViewController controller, WebResourceRequest request | Future<WebResourceResponse?> | yes          |
 | shouldInterceptAjaxRequest | AJAX request interception    | function | InAppWebViewController controller, AjaxRequest request | Future<AjaxRequestPolicy?> | yes          |
 | onRenderProcessGone | Render process crash callback     | function | InAppWebViewController controller, RenderProcessGoneDetail detail | void | no           |
@@ -104,57 +104,57 @@ This document is verified based on the following versions:
 
 | Name | Description | Type | Input | Output | ohos Support |
 |------|-------------|------|-------|--------|--------------|
-| javaScriptEnabled | Whether to enable JavaScript execution | bool | bool | void | yes |
-| mediaPlaybackRequiresUserGesture | Whether media playback requires user gesture | bool | bool | void | yes |
-| domStorageEnabled | Whether DOM storage (localStorage/sessionStorage) is enabled | bool | bool | void | yes |
-| userAgent | Custom User-Agent string for WebView | String | String | void | yes |
-| applicationNameForUserAgent | Application name appended to User-Agent | String | String | void | yes |
-| javaScriptCanOpenWindowsAutomatically | Whether JavaScript can open new windows automatically | bool | bool | void | partially |
-| useShouldOverrideUrlLoading | Whether to intercept URL loading via shouldOverrideUrlLoading | bool | bool | void | yes |
-| useOnLoadResource | Whether to monitor resource loading events | bool | bool | void | yes |
-| useOnDownloadStart | Whether to handle download start events | bool | bool | void | yes |
-| clearCache | Whether to clear cache before loading | bool | bool | void | no |
-| verticalScrollBarEnabled | Whether vertical scrollbar is enabled | bool | bool | void | yes |
-| horizontalScrollBarEnabled | Whether horizontal scrollbar is enabled | bool | bool | void | yes |
-| supportZoom | Whether zoom control is supported | bool | bool | void | partially |
-| allowFileAccess | Whether file access is allowed | bool | bool | void | yes |
-| allowFileAccessFromFileURLs | Whether to allow file access from file:// URLs | bool | bool | void | partially |
-| allowUniversalAccessFromFileURLs | Whether universal access from file:// URLs is allowed | bool | bool | void | no |
-| blockNetworkImage | Whether network image loading is blocked | bool | bool | void | no |
-| blockNetworkLoads | Whether all network requests are blocked | bool | bool | void | no |
-| contentBlockers | List of content blocking rules applied to WebView | List | List<String> | void | partially |
-| preferredContentMode | Preferred content rendering mode (e.g., desktop, mobile) | enum | ContentMode | void | partially |
-| minimumFontSize | Minimum font size for displaying web content | int | int | void | no |
-| minimumLogicalFontSize | Minimum logical font size for web content | int | int | void | no |
-| layoutAlgorithm | Layout algorithm used for HTML rendering | enum | LayoutAlgorithm | void | no |
-| mixedContentMode | Controls loading strategy for mixed HTTP/HTTPS content | enum | MixedContentMode | void | partially |
-| geolocationEnabled | Whether geolocation permission is enabled | bool | bool | void | partially |
-| databaseEnabled | Whether database storage is enabled | bool | bool | void | no |
-| appCacheEnabled | Whether application cache is enabled | bool | bool | void | no |
-| appCachePath | Path to store application cache data | String | String | void | no |
-| textZoom | Page text zoom scale (default 100) | int | int | void | yes |
-| enableNativeEmbedMode | Enables WebView's native embedding mode | bool | bool | void | yes |
-| onlineImageAccess | Controls whether online image resources can be accessed | bool | bool | void | no |
-| blockNetwork | Whether to block all network requests | bool | bool | void | no |
-| darkMode | Sets WebView's dark mode behavior | enum | WebDarkMode | void | yes |
-| fileAccess | Whether file access permissions are enabled | bool | bool | void | yes |
-| domStorageAccess | Whether DOM storage access is enabled | bool | bool | void | yes |
-| multiWindowAccess | Whether multiple window access is allowed | bool | bool | void | partially |
-| initialScale | Initial zoom scale for WebView (0 means default) | int | int | void | yes |
-| needInitialFocus | Whether WebView needs initial focus | bool | bool | void | no |
-| forceDark | Forces dark theme for WebView content | enum | WebDarkMode | void | partially |
-| hardwareAcceleration | Whether hardware acceleration is enabled | bool | bool | void | no |
-| supportMultipleWindows | Whether multiple windows are supported | bool | bool | void | partially |
-| setGeolocationEnabled | Enables/disables geolocation support | function | bool | void | partially |
-| setTextZoom | Sets page text zoom scale (percentage value) | function | int | void | yes |
-| setJavaScriptEnabled | Enables/disables JavaScript execution | function | bool | void | yes |
-| setDomStorageEnabled | Enables/disables DOM storage | function | bool | void | yes |
-| setSupportZoom | Enables/disables zoom control | function | bool | void | partially |
-| setMixedContentMode | Sets handling method for mixed content (HTTP/HTTPS) | function | MixedContentMode | void | partially |
-| setAllowFileAccess | Enables/disables file system access | function | bool | void | yes |
-| setDatabaseEnabled | Enables/disables database storage | function | bool | void | no |
-| setMinimumFontSize | Sets minimum font size for web content | function | int | void | no |
-| setLayoutAlgorithm | Sets layout algorithm for HTML rendering | function | LayoutAlgorithm | void | no |
+| javaScriptEnabled | Whether to enable JavaScript execution | bool | bool | void | yes          |
+| mediaPlaybackRequiresUserGesture | Whether media playback requires user gesture | bool | bool | void | yes          |
+| domStorageEnabled | Whether DOM storage (localStorage/sessionStorage) is enabled | bool | bool | void | yes          |
+| userAgent | Custom User-Agent string for WebView | String | String | void | yes          |
+| applicationNameForUserAgent | Application name appended to User-Agent | String | String | void | yes          |
+| javaScriptCanOpenWindowsAutomatically | Whether JavaScript can open new windows automatically | bool | bool | void | no            |
+| useShouldOverrideUrlLoading | Whether to intercept URL loading via shouldOverrideUrlLoading | bool | bool | void | yes          |
+| useOnLoadResource | Whether to monitor resource loading events | bool | bool | void | yes          |
+| useOnDownloadStart | Whether to handle download start events | bool | bool | void | yes          |
+| clearCache | Whether to clear cache before loading | bool | bool | void | no           |
+| verticalScrollBarEnabled | Whether vertical scrollbar is enabled | bool | bool | void | yes          |
+| horizontalScrollBarEnabled | Whether horizontal scrollbar is enabled | bool | bool | void | yes          |
+| supportZoom | Whether zoom control is supported | bool | bool | void | no          |
+| allowFileAccess | Whether file access is allowed | bool | bool | void | yes          |
+| allowFileAccessFromFileURLs | Whether to allow file access from file:// URLs | bool | bool | void | no          |
+| allowUniversalAccessFromFileURLs | Whether universal access from file:// URLs is allowed | bool | bool | void | no           |
+| blockNetworkImage | Whether network image loading is blocked | bool | bool | void | no           |
+| blockNetworkLoads | Whether all network requests are blocked | bool | bool | void | no           |
+| contentBlockers | List of content blocking rules applied to WebView | List | List<String> | void | yes          |
+| preferredContentMode | Preferred content rendering mode (e.g., desktop, mobile) | enum | ContentMode | void | no          |
+| minimumFontSize | Minimum font size for displaying web content | int | int | void | no           |
+| minimumLogicalFontSize | Minimum logical font size for web content | int | int | void | no           |
+| layoutAlgorithm | Layout algorithm used for HTML rendering | enum | LayoutAlgorithm | void | no           |
+| mixedContentMode | Controls loading strategy for mixed HTTP/HTTPS content | enum | MixedContentMode | void | yes          |
+| geolocationEnabled | Whether geolocation permission is enabled | bool | bool | void | yes          |
+| databaseEnabled | Whether database storage is enabled | bool | bool | void | no           |
+| appCacheEnabled | Whether application cache is enabled | bool | bool | void | no           |
+| appCachePath | Path to store application cache data | String | String | void | no           |
+| textZoom | Page text zoom scale (default 100) | int | int | void | yes          |
+| enableNativeEmbedMode | Enables WebView's native embedding mode | bool | bool | void | yes          |
+| onlineImageAccess | Controls whether online image resources can be accessed | bool | bool | void | no           |
+| blockNetwork | Whether to block all network requests | bool | bool | void | no           |
+| darkMode | Sets WebView's dark mode behavior | enum | WebDarkMode | void | yes          |
+| fileAccess | Whether file access permissions are enabled | bool | bool | void | yes          |
+| domStorageAccess | Whether DOM storage access is enabled | bool | bool | void | yes          |
+| multiWindowAccess | Whether multiple window access is allowed | bool | bool | void | yes          |
+| initialScale | Initial zoom scale for WebView (0 means default) | int | int | void | yes          |
+| needInitialFocus | Whether WebView needs initial focus | bool | bool | void | no           |
+| forceDark | Forces dark theme for WebView content | enum | WebDarkMode | void | yes          |
+| hardwareAcceleration | Whether hardware acceleration is enabled | bool | bool | void | no           |
+| supportMultipleWindows | Whether multiple windows are supported | bool | bool | void | yes          |
+| setGeolocationEnabled | Enables/disables geolocation support | function | bool | void | no          |
+| setTextZoom | Sets page text zoom scale (percentage value) | function | int | void | yes          |
+| setJavaScriptEnabled | Enables/disables JavaScript execution | function | bool | void | yes          |
+| setDomStorageEnabled | Enables/disables DOM storage | function | bool | void | yes          |
+| setSupportZoom | Enables/disables zoom control | function | bool | void | no          |
+| setMixedContentMode | Sets handling method for mixed content (HTTP/HTTPS) | function | MixedContentMode | void | no          |
+| setAllowFileAccess | Enables/disables file system access | function | bool | void | yes          |
+| setDatabaseEnabled | Enables/disables database storage | function | bool | void | no           |
+| setMinimumFontSize | Sets minimum font size for web content | function | int | void | no           |
+| setLayoutAlgorithm | Sets layout algorithm for HTML rendering | function | LayoutAlgorithm | void | no           |
 
 ---
 
@@ -171,16 +171,16 @@ This document is verified based on the following versions:
 | initialFile         | Initial local file path to load     | String   | String? | String? | yes          |
 | initialData         | Initial HTML data to load           | InAppWebViewInitialData | InAppWebViewInitialData? | InAppWebViewInitialData? | yes          |
 | onWebViewCreated    | WebView creation event callback     | function | InAppWebViewController controller | void | yes          |
-| onLoadStart         | URL loading start event callback    | function | InAppWebViewController controller, WebUri? url | void | partially    |
+| onLoadStart         | URL loading start event callback    | function | InAppWebViewController controller, WebUri? url | void | yes    |
 | onLoadStop          | URL loading completion callback     | function | InAppWebViewController controller, WebUri? url | void | yes          |
-| onReceivedError     | Loading error reception callback    | function | InAppWebViewController controller, WebUri? url, WebResourceError error | void | partially    |
+| onReceivedError     | Loading error reception callback    | function | InAppWebViewController controller, WebUri? url, WebResourceError error | void | yes    |
 | onConsoleMessage    | Console message callback            | function | InAppWebViewController controller, ConsoleMessage consoleMessage | void | yes          |
 | shouldOverrideUrlLoading | URL loading interception callback | function | InAppWebViewController controller, NavigationAction navigationAction | Future<NavigationActionPolicy?> | yes          |
-| onJsAlert           | JavaScript alert dialog callback    | function | InAppWebViewController controller, JsAlertRequest jsAlertRequest | void | partially    |
-| onJsConfirm         | JavaScript confirmation dialog callback | function | InAppWebViewController controller, JsConfirmRequest jsConfirmRequest | void | partially    |
+| onJsAlert           | JavaScript alert dialog callback    | function | InAppWebViewController controller, JsAlertRequest jsAlertRequest | void | yes    |
+| onJsConfirm         | JavaScript confirmation dialog callback | function | InAppWebViewController controller, JsConfirmRequest jsConfirmRequest | void | yes    |
 | onPermissionRequest | Permission request callback (camera/location, etc.) | function | InAppWebViewController controller, PermissionRequest permissionRequest | void | yes          |
 | onDownloadStartRequest | File download start callback     | function | InAppWebViewController controller, DownloadStartRequest request | void | no           |
-| onContentSizeChanged| Content size change callback        | function | InAppWebViewController controller, Size contentSize | void | partially    |
+| onContentSizeChanged| Content size change callback        | function | InAppWebViewController controller, Size contentSize | void | no    |
 | onRenderProcessGone | Render process crash callback      | function | InAppWebViewController controller, RenderProcessGoneDetail detail | void | no           |
 
 ---
@@ -196,7 +196,7 @@ This document is verified based on the following versions:
 | reload | Reloads the WebView | function | / | Future<void> | yes |
 | goBack | Navigates back in the WebView's history | function | / | Future<void> | partially |
 | setSettings | Sets WebView configuration with new settings | function | InAppWebViewSettings settings | Future<void> | partially |
-| getSettings | Gets current WebView configuration | function | / | Future<InAppWebViewSettings?> | partially |
+| getSettings | Gets current WebView configuration | function | / | Future<InAppWebViewSettings?> | yes |
 | evaluateJavascript | Executes a JavaScript expression and returns the result | function | String source, ContentWorld? contentWorld | Future<dynamic> | yes |
 | loadData | Loads HTML data into the WebView | function | String data, String mimeType = "text/html", String encoding = "utf8", WebUri? baseUrl, WebUri? historyUrl, WebUri? allowingReadAccessTo | Future<void> | yes |
 | postUrl | Loads a specified URL using POST request | function | WebUri url, Uint8List postData | Future<void> | yes |
@@ -205,8 +205,8 @@ This document is verified based on the following versions:
 | getScrollY | Gets vertical scroll position | function | / | Future<int?> | yes |
 | scrollTo | Scrolls to specified coordinates | function | int x, int y, bool animated = false | Future<void> | yes |
 | scrollBy | Scrolls by specified delta values | function | int x, int y, bool animated = false | Future<void> | yes |
-| canGoBack | Checks if navigation back in history is possible | function | / | Future<bool> | partially |
-| canGoForward | Checks if navigation forward in history is possible | function | / | Future<bool> | partially |
+| canGoBack | Checks if navigation back in history is possible | function | / | Future<bool> | yes |
+| canGoForward | Checks if navigation forward in history is possible | function | / | Future<bool> | yes |
 | goForward | Navigates forward in WebView history | function | / | Future<void> | no |
 | pauseTimers | Pauses all timers in WebView | function | / | Future<void> | no |
 | resumeTimers | Resumes all timers in WebView | function | / | Future<void> | no |
@@ -216,9 +216,9 @@ This document is verified based on the following versions:
 | getCertificate | Gets SSL certificate information | function | / | Future<SslCertificate?> | no |
 | createPdf | Creates PDF document | function | PDFConfiguration? pdfConfiguration | Future<Uint8List?> | no |
 | printCurrentPage | Prints current page | function | PrintJobSettings? settings | Future<PrintJobController?> | no |
-| addJavaScriptHandler | Adds JavaScript message handler | function | String handlerName, JavaScriptHandlerCallback callback | void | partially |
-| removeJavaScriptHandler | Removes JavaScript message handler | function | String handlerName | JavaScriptHandlerCallback? | partially |
-| hasJavaScriptHandler | Checks existence of specified handler | function | String handlerName | bool | partially |
+| addJavaScriptHandler | Adds JavaScript message handler | function | String handlerName, JavaScriptHandlerCallback callback | void | yes |
+| removeJavaScriptHandler | Removes JavaScript message handler | function | String handlerName | JavaScriptHandlerCallback? | yes |
+| hasJavaScriptHandler | Checks existence of specified handler | function | String handlerName | bool | yes |
 | canScrollVertically | Checks if vertical scrolling is possible | function | / | Future<bool> | yes |
 | canScrollHorizontally | Checks if horizontal scrolling is possible | function | / | Future<bool> | yes |
 | getHitTestResult | Gets hit test result for touched HTML element | function | / | Future<InAppWebViewHitTestResult?> | no |
@@ -242,12 +242,12 @@ This document is verified based on the following versions:
 |---------------------|-------------------------------------|----------|-------|--------|--------------|
 | localStorage        | Represents `window.localStorage`      | Object   | /     | LocalStorage | yes      |
 | sessionStorage      | Represents `window.sessionStorage`    | Object   | /     | SessionStorage | yes      |
-| length              | Returns number of stored items        | function | /     | Future<int?> | partially |
+| length              | Returns number of stored items        | function | /     | Future<int?> | yes |
 | setItem             | Adds/updates a storage item         | function | String key, dynamic value | Future<void> | yes      |
 | getItem             | Retrieves a storage item            | function | String key | Future<dynamic> | yes      |
 | removeItem          | Removes a storage item              | function | String key | Future<void> | yes      |
 | clear               | Clears all keys from storage        | function | /     | Future<void> | yes      |
-| key                 | Gets key name at specified index    | function | int index | Future<String> | partially |
+| key                 | Gets key name at specified index    | function | int index | Future<String> | yes |
 
 ---
 
@@ -289,9 +289,9 @@ This document is verified based on the following versions:
 | clearMatches          | Clears all match highlights   | function | /                              | Future<void>         | yes          |
 | setSearchText         | Sets search text value        | function | String? searchText             | Future<void>         | yes          |
 | getSearchText         | Gets current search text      | function | /                              | Future<String?>       | yes          |
-| isFindNavigatorVisible| Checks if find navigator visible | function | /                              | Future<bool?>        | partially    |
-| presentFindNavigator  | Shows find navigator          | function | /                              | Future<void>         | partially    |
-| dismissFindNavigator  | Hides find navigator          | function | /                              | Future<void>         | partially    |
+| isFindNavigatorVisible| Checks if find navigator visible | function | /                              | Future<bool?>        | no    |
+| presentFindNavigator  | Shows find navigator          | function | /                              | Future<void>         | no    |
+| dismissFindNavigator  | Hides find navigator          | function | /                              | Future<void>         | no    |
 | onFindResultReceived  | Find result callback          | function | void Function(controller, int activeMatchOrdinal, int numberOfMatches, bool isDoneCounting)? | void | yes          |
 
 ---
@@ -313,11 +313,11 @@ This document is verified based on the following versions:
 | endRefreshing | Ends refresh animation | function | / | Future<void> | yes |
 | isEnabled | Checks if refresh is enabled | function | / | Future<bool> | yes |
 | isRefreshing | Checks if currently refreshing | function | / | Future<bool> | yes |
-| setColor | Sets refresh indicator color | function | Color color | Future<void> | partially |
-| setBackgroundColor | Sets refresh background color | function | Color color | Future<void> | partially |
+| setColor | Sets refresh indicator color | function | Color color | Future<void> | no |
+| setBackgroundColor | Sets refresh background color | function | Color color | Future<void> | no |
 | setDistanceToTriggerSync | Sets trigger distance for refresh | function | int distanceToTriggerSync | Future<void> | no |
 | setSlingshotDistance | Sets elastic rebound distance (iOS-specific) | function | int slingshotDistance | Future<void> | no |
-| setIndicatorSize | Sets indicator size (Android-specific) | function | PullToRefreshSize size | Future<void> | partially |
+| setIndicatorSize | Sets indicator size (Android-specific) | function | PullToRefreshSize size | Future<void> | no |
 | setStyledTitle | Sets refresh title (iOS-specific) | function | AttributedString attributedTitle | Future<void> | no |
 
 ---
@@ -326,13 +326,13 @@ This document is verified based on the following versions:
 
 | Name | Description | Type | Input | Output | ohos Support |
 |------|-------------|------|-------|--------|--------------|
-| handle | Handles resource requests at specified path | function | String path | Future<WebResourceResponse?> | partially |
+| handle | Handles resource requests at specified path | function | String path | Future<WebResourceResponse?> | yes |
 | path | Resource path matching rules | String | / | String | yes |
 | type | Path handler type | String | / | String | yes |
 | AssetsPathHandler | Asset file handler | Object | String path | AssetsPathHandler | yes |
-| ResourcesPathHandler | Resource file handler | Object | String path | ResourcesPathHandler | partially |
+| ResourcesPathHandler | Resource file handler | Object | String path | ResourcesPathHandler | yes |
 | InternalStoragePathHandler | Internal storage handler | Object | String path, String directory | InternalStoragePathHandler | no |
-| CustomPathHandler | Custom path handler | Object | String path | CustomPathHandler | partially |
+| CustomPathHandler | Custom path handler | Object | String path | CustomPathHandler | yes |
 
 ---
 
@@ -340,9 +340,9 @@ This document is verified based on the following versions:
 
 | Name | Description | Type | Input | Output | ohos Support |
 |------|-------------|------|-------|--------|--------------|
-| ContentBlocker | Content blocking rule container | Object | ContentBlockerTrigger trigger, ContentBlockerAction action | ContentBlocker | partially |
-| trigger | Trigger rule definition | ContentBlockerTrigger | / | ContentBlockerTrigger | partially |
-| action | Execution action after trigger | ContentBlockerAction | / | ContentBlockerAction | partially |
+| ContentBlocker | Content blocking rule container | Object | ContentBlockerTrigger trigger, ContentBlockerAction action | ContentBlocker | yes |
+| trigger | Trigger rule definition | ContentBlockerTrigger | / | ContentBlockerTrigger | yes |
+| action | Execution action after trigger | ContentBlockerAction | / | ContentBlockerAction | yes |
 | urlFilter | URL matching regular expression | String | String urlFilter | String | yes |
 | urlFilterIsCaseSensitive | URL matching case sensitivity | bool | bool urlFilterIsCaseSensitive = false | bool | yes |
 | resourceType | Resource type filter list | List<ContentBlockerTriggerResourceType> | List<ContentBlockerTriggerResourceType> resourceType = const [] | List<ContentBlockerTriggerResourceType> | no |
@@ -350,8 +350,8 @@ This document is verified based on the following versions:
 | unlessDomain | Excluded domain list | List<String> | List<String> unlessDomain = const [] | List<String> | yes |
 | loadType | Loading type filter | List<ContentBlockerTriggerLoadType> | List<ContentBlockerTriggerLoadType> loadType = const [] | List<ContentBlockerTriggerLoadType> | no |
 | ifFrameUrl | iframe URL matching rules | List<String> | List<String> ifFrameUrl = const [] | List<String> | no |
-| unlessTopUrl | Excluded main document URLs | List<String> | List<String> unlessTopUrl = const [] | List<String> | partially |
-| type | Action type (block/display-none, etc.) | enum | ContentBlockerActionType type | ContentBlockerActionType | partially |
+| unlessTopUrl | Excluded main document URLs | List<String> | List<String> unlessTopUrl = const [] | List<String> | yes |
+| type | Action type (block/display-none, etc.) | enum | ContentBlockerActionType type | ContentBlockerActionType | yes |
 | selector | CSS selector (display-none only) | String | String? selector | String? | no |
 
 ---
@@ -375,14 +375,14 @@ This document is verified based on the following versions:
 
 | Name | Description | Type | Input | Output | ohos Support |
 |------|-------------|------|-------|--------|--------------|
-| openUrlRequest | Opens webpage with specified URLRequest | function | URLRequest urlRequest, InAppBrowserClassOptions? options, InAppBrowserClassSettings? settings | Future<void> | yes |
-| openFile | Opens local file | function | String assetFilePath, InAppBrowserClassOptions? options, InAppBrowserClassSettings? settings | Future<void> | partially |
-| openData | Opens HTML data | function | String data, String mimeType = "text/html", String encoding = "utf8", WebUri? baseUrl, WebUri? historyUrl, InAppBrowserClassSettings? settings | Future<void> | yes |
+| openUrlRequest | Opens webpage with specified URLRequest | function | URLRequest urlRequest, InAppBrowserClassOptions? options, InAppBrowserClassSettings? settings | Future<void> | no |
+| openFile | Opens local file | function | String assetFilePath, InAppBrowserClassOptions? options, InAppBrowserClassSettings? settings | Future<void> | no |
+| openData | Opens HTML data | function | String data, String mimeType = "text/html", String encoding = "utf8", WebUri? baseUrl, WebUri? historyUrl, InAppBrowserClassSettings? settings | Future<void> | no |
 | show | Shows browser window | function | / | Future<void> | yes |
 | hide | Hides browser window | function | / | Future<void> | yes |
 | close | Closes browser window | function | / | Future<void> | yes |
 | setSettings | Sets browser configuration | function | InAppBrowserClassSettings settings | Future<void> | partially |
-| getSettings | Gets current configuration | function | / | Future<InAppBrowserClassSettings?> | partially |
+| getSettings | Gets current configuration | function | / | Future<InAppBrowserClassSettings?> | yes |
 | addMenuItem | Adds menu item | function | InAppBrowserMenuItem menuItem | void | no |
 | removeMenuItem | Removes menu item | function | InAppBrowserMenuItem menuItem | bool | no |
 | isHidden | Checks if browser is hidden | function | / | Future<bool> | yes |
@@ -470,33 +470,6 @@ This document is verified based on the following versions:
 
 ---
 
-### ContextMenu API 
-
-| Name                | Description                         | Type     | Input | Output | ohos Support |
-|---------------------|-------------------------------------|----------|-------|--------|--------------|
-| onCreateContextMenu | Triggered when context menu is being built | function | InAppWebViewHitTestResult hitTestResult | void | partially |
-| onHideContextMenu   | Triggered when context menu is hidden | function | / | void | partially |
-| onContextMenuActionItemClicked | Triggered when context menu item is clicked | function | ContextMenuItem contextMenuItem | void | partially |
-| options             | Replaced by settings                | enum     | / | void | no           |
-| settings            | Context menu configuration          | ContextMenuSettings_ | / | ContextMenuSettings? | partially    |
-| menuItems           | Custom context menu item list       | List<ContextMenuItem_> | / | List<ContextMenuItem> | partially    |
-
----
-
-### WebViewFeature API 
-| Name                | Description                         | Type     | Input | Output | ohos Support |
-|---------------------|-------------------------------------|----------|-------|--------|--------------|
-| CREATE_WEB_MESSAGE_CHANNEL | WebMessageChannel creation capability | enum     | / | / | partially    |
-| DISABLED_ACTION_MODE_MENU_ITEMS | Disabled ActionMode menu items | enum     | / | / | partially    |
-| FORCE_DARK          | Force dark mode                     | enum     | / | / | partially    |
-| SAFE_BROWSING_ALLOWLIST | Safe browsing allowlist            | enum     | / | / | partially    |
-| SERVICE_WORKER_BASIC_USAGE | ServiceWorker basic functionality | enum     | / | / | partially    |
-| DOCUMENT_START_SCRIPT | Document start script injection    | enum     | / | / | partially    |
-| SUPPRESS_ERROR_PAGE | Suppress error page               | enum     | / | / | partially    |
-| WEB_MESSAGE_LISTENER | Web message listener              | enum     | / | / | partially    |
-
----
-
 ### WebAuthenticationSession API 
 
 | Name                | Description                         | Type     | Input | Output | ohos Support |
@@ -559,6 +532,7 @@ This document is verified based on the following versions:
 ## 4. Known Issues
 
 - [ ] Cross-domain issue with local resources on ohos: [issues#94](https://gitcode.com/openharmony-sig/flutter_inappwebview/issues/94)
+- [ ] The goBack method cannot return to the previous page on ohos: [issues#141](https://gitcode.com/openharmony-sig/flutter_inappwebview/issues/141)
 
 ## 5. Others
 
