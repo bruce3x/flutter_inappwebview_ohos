@@ -64,33 +64,33 @@ flutter pub get
 | initialFile         | 要加载的初始本地文件路径         | String   | /     | String | yes          |
 | initialData         | 要加载的初始HTML数据             | InAppWebViewInitialData | / | InAppWebViewInitialData | yes          |
 | onWebViewCreated    | WebView创建事件回调              | function | InAppWebViewController controller | void | yes          |
-| onLoadStart         | URL加载开始事件回调              | function | InAppWebViewController controller, WebUri? url | void | partially    |
+| onLoadStart         | URL加载开始事件回调              | function | InAppWebViewController controller, WebUri? url | void | yes          |
 | onLoadStop          | URL加载完成事件回调              | function | InAppWebViewController controller, WebUri? url | void | yes          |
-| onReceivedError     | 加载错误接收回调                 | function | InAppWebViewController controller, WebUri? url, WebResourceError error | void | partially    |
-| onReceivedHttpError | HTTP错误接收回调                 | function | InAppWebViewController controller, WebUri? url, WebResourceResponse response | void | partially    |
+| onReceivedError     | 加载错误接收回调                 | function | InAppWebViewController controller, WebUri? url, WebResourceError error | void | yes          |
+| onReceivedHttpError | HTTP错误接收回调                 | function | InAppWebViewController controller, WebUri? url, WebResourceResponse response | void | yes          |
 | shouldOverrideUrlLoading | URL加载拦截回调              | function | InAppWebViewController controller, NavigationAction navigationAction | Future<NavigationActionPolicy?> | yes          |
 | onConsoleMessage    | 控制台消息回调                 | function | InAppWebViewController controller, ConsoleMessage consoleMessage | void | yes          |
 | onProgressChanged   | 加载进度变化回调               | function | InAppWebViewController controller, int progress | void | yes          |
 | onPermissionRequest | 权限请求回调（摄像头/定位等）  | function | InAppWebViewController controller, PermissionRequest permissionRequest | void | yes          |
 | onSafeBrowsingHit   | 安全浏览拦截回调               | function | InAppWebViewController controller, WebUri? url, SafeBrowsingThreatType threatType | void | no           |
-| onZoomScaleChanged  | 缩放比例变化回调               | function | InAppWebViewController controller, double scale | void | partially    |
+| onZoomScaleChanged  | 缩放比例变化回调               | function | InAppWebViewController controller, double scale | void | yes          |
 | gestureRecognizers  | 手势识别器集合                | Set<Factory<OneSequenceGestureRecognizer>> | / | Set<Factory<OneSequenceGestureRecognizer>> | yes          |
 | keepAlive           | 是否保持WebView存活             | InAppWebViewKeepAlive | / | InAppWebViewKeepAlive | no           |
-| onJsAlert           | JavaScript警报对话框回调        | function | InAppWebViewController controller, JsAlertRequest jsAlertRequest | void | partially    |
-| onJsConfirm         | JavaScript确认对话框回调        | function | InAppWebViewController controller, JsConfirmRequest jsConfirmRequest | void | partially    |
-| onJsPrompt          | JavaScript提示对话框回调         | function | InAppWebViewController controller, JsPromptRequest jsPromptRequest | void | partially    |
+| onJsAlert           | JavaScript警报对话框回调        | function | InAppWebViewController controller, JsAlertRequest jsAlertRequest | void | yes          |
+| onJsConfirm         | JavaScript确认对话框回调        | function | InAppWebViewController controller, JsConfirmRequest jsConfirmRequest | void | yes          |
+| onJsPrompt          | JavaScript提示对话框回调         | function | InAppWebViewController controller, JsPromptRequest jsPromptRequest | void | yes          |
 | onLoadResource      | 资源加载完成回调              | function | InAppWebViewController controller, WebResourceResponse response | void | no           |
 | onDownloadStartRequest | 文件下载开始回调             | function | InAppWebViewController controller, DownloadStartRequest request | void | no           |
 | onCreateWindow      | 窗口创建请求回调              | function | InAppWebViewController controller, CreateWindowRequest request | void | no           |
 | onCloseWindow       | 窗口关闭请求回调              | function | InAppWebViewController controller | void | no           |
 | onFormResubmission  | 表单重新提交请求              | function | InAppWebViewController controller, FormResubmissionAction action | void | no           |
 | onNavigationResponse| 导航响应处理                  | function | InAppWebViewController controller, NavigationResponseAction action | void | no           |
-| onContentSizeChanged| 内容大小变化回调              | function | InAppWebViewController controller, Size contentSize | void | partially    |
+| onContentSizeChanged| 内容大小变化回调              | function | InAppWebViewController controller, Size contentSize | void | no           |
 | onOverScrolled      | 超出滚动边界回调              | function | InAppWebViewController controller, int scrollX, bool clampedX, int scrollY, bool clampedY | void | yes          |
 | onEnterFullscreen   | 进入全屏模式回调              | function | InAppWebViewController controller | void | no           |
 | onExitFullscreen    | 退出全屏模式回调              | function | InAppWebViewController controller | void | no           |
 | onPrintRequest      | 打印请求回调                  | function | InAppWebViewController controller | void | no           |
-| onGeolocationPermissionsShowPrompt | 地理位置权限请求 | function | InAppWebViewController controller, String origin, bool allow | void | partially    |
+| onGeolocationPermissionsShowPrompt | 地理位置权限请求 | function | InAppWebViewController controller, String origin, bool allow | void | yes          |
 | shouldInterceptRequest | 请求拦截                   | function | InAppWebViewController controller, WebResourceRequest request | Future<WebResourceResponse?> | yes          |
 | shouldInterceptAjaxRequest | AJAX请求拦截            | function | InAppWebViewController controller, AjaxRequest request | Future<AjaxRequestPolicy?> | yes          |
 | onRenderProcessGone | 渲染进程崩溃回调           | function | InAppWebViewController controller, RenderProcessGoneDetail detail | void | no           |
@@ -104,57 +104,57 @@ flutter pub get
 
 | Name | Description | Type | Input | Output | ohos Support |
 |------|-------------|------|-------|--------|--------------|
-| javaScriptEnabled | 是否启用JavaScript执行 | bool | bool | void | yes |
-| mediaPlaybackRequiresUserGesture | 媒体播放是否需要用户手势 | bool | bool | void | yes |
-| domStorageEnabled | 是否启用DOM存储（localStorage/sessionStorage） | bool | bool | void | yes |
-| userAgent | 自定义User-Agent字符串 | String | String | void | yes |
-| applicationNameForUserAgent | 附加到User-Agent的应用名称 | String | String | void | yes |
-| javaScriptCanOpenWindowsAutomatically | JavaScript是否可以自动打开新窗口 | bool | bool | void | partially |
-| useShouldOverrideUrlLoading | 是否通过shouldOverrideUrlLoading拦截URL加载 | bool | bool | void | yes |
-| useOnLoadResource | 是否监控资源加载事件 | bool | bool | void | yes |
-| useOnDownloadStart | 是否处理下载开始事件 | bool | bool | void | yes |
-| clearCache | 加载前是否清除缓存 | bool | bool | void | no |
-| verticalScrollBarEnabled | 是否启用垂直滚动条 | bool | bool | void | yes |
-| horizontalScrollBarEnabled | 是否启用水平滚动条 | bool | bool | void | yes |
-| supportZoom | 是否支持缩放控制 | bool | bool | void | partially |
-| allowFileAccess | 是否允许文件访问 | bool | bool | void | yes |
-| allowFileAccessFromFileURLs | 是否允许从file:// URL访问文件 | bool | bool | void | partially |
-| allowUniversalAccessFromFileURLs | 是否允许从file:// URL进行通用访问 | bool | bool | void | no |
-| blockNetworkImage | 是否阻止网络图片加载 | bool | bool | void | no |
-| blockNetworkLoads | 是否阻止所有网络请求 | bool | bool | void | no |
-| contentBlockers | 应用于WebView的内容阻止规则列表 | List | List<String> | void | partially |
-| preferredContentMode | 首选内容渲染模式（例如desktop，mobile） | enum | ContentMode | void | partially |
-| minimumFontSize | 显示网页内容的最小字体大小 | int | int | void | no |
-| minimumLogicalFontSize | 网页内容的最小逻辑字体大小 | int | int | void | no |
-| layoutAlgorithm | HTML渲染使用的布局算法 | enum | LayoutAlgorithm | void | no |
-| mixedContentMode | 控制混合HTTP/HTTPS内容的加载策略 | enum | MixedContentMode | void | partially |
-| geolocationEnabled | 是否启用地理位置权限 | bool | bool | void | partially |
-| databaseEnabled | 是否启用数据库存储 | bool | bool | void | no |
-| appCacheEnabled | 是否启用应用程序缓存 | bool | bool | void | no |
-| appCachePath | 存储应用程序缓存数据的路径 | String | String | void | no |
-| textZoom | 页面文本缩放比例（默认100） | int | int | void | yes |
-| enableNativeEmbedMode | 启用WebView的原生嵌入模式 | bool | bool | void | yes |
-| onlineImageAccess | 控制是否可以访问在线图像资源 | bool | bool | void | no |
-| blockNetwork | 是否阻止所有网络请求 | bool | bool | void | no |
-| darkMode | 设置WebView的暗色模式行为 | enum | WebDarkMode | void | yes |
-| fileAccess | 是否启用文件访问权限 | bool | bool | void | yes |
-| domStorageAccess | 是否启用DOM存储访问 | bool | bool | void | yes |
-| multiWindowAccess | 是否允许多窗口访问 | bool | bool | void | partially |
-| initialScale | WebView的初始缩放比例（0表示默认） | int | int | void | yes |
-| needInitialFocus | WebView是否需要初始焦点 | bool | bool | void | no |
-| forceDark | 强制WebView内容使用暗色主题 | enum | WebDarkMode | void | partially |
-| hardwareAcceleration | 是否启用硬件加速 | bool | bool | void | no |
-| supportMultipleWindows | 是否支持多个窗口 | bool | bool | void | partially |
-| setGeolocationEnabled | 启用/禁用地理位置支持 | function | bool | void | partially |
-| setTextZoom | 设置页面文本缩放比例（百分比值） | function | int | void | yes |
-| setJavaScriptEnabled | 启用/禁用JavaScript执行 | function | bool | void | yes |
-| setDomStorageEnabled | 启用/禁用DOM存储 | function | bool | void | yes |
-| setSupportZoom | 启用/禁用缩放控制 | function | bool | void | partially |
-| setMixedContentMode | 设置混合内容（HTTP/HTTPS）处理方式 | function | MixedContentMode | void | partially |
-| setAllowFileAccess | 启用/禁用文件系统访问 | function | bool | void | yes |
-| setDatabaseEnabled | 启用/禁用数据库存储 | function | bool | void | no |
-| setMinimumFontSize | 设置网页内容的最小字体大小 | function | int | void | no |
-| setLayoutAlgorithm | 设置HTML渲染的布局算法 | function | LayoutAlgorithm | void | no |
+| javaScriptEnabled | 是否启用JavaScript执行 | bool | bool | void | yes          |
+| mediaPlaybackRequiresUserGesture | 媒体播放是否需要用户手势 | bool | bool | void | yes          |
+| domStorageEnabled | 是否启用DOM存储（localStorage/sessionStorage） | bool | bool | void | yes          |
+| userAgent | 自定义User-Agent字符串 | String | String | void | yes          |
+| applicationNameForUserAgent | 附加到User-Agent的应用名称 | String | String | void | yes          |
+| javaScriptCanOpenWindowsAutomatically | JavaScript是否可以自动打开新窗口 | bool | bool | void | no           |
+| useShouldOverrideUrlLoading | 是否通过shouldOverrideUrlLoading拦截URL加载 | bool | bool | void | yes          |
+| useOnLoadResource | 是否监控资源加载事件 | bool | bool | void | yes          |
+| useOnDownloadStart | 是否处理下载开始事件 | bool | bool | void | yes          |
+| clearCache | 加载前是否清除缓存 | bool | bool | void | no           |
+| verticalScrollBarEnabled | 是否启用垂直滚动条 | bool | bool | void | yes          |
+| horizontalScrollBarEnabled | 是否启用水平滚动条 | bool | bool | void | yes          |
+| supportZoom | 是否支持缩放控制 | bool | bool | void | no           |
+| allowFileAccess | 是否允许文件访问 | bool | bool | void | yes          |
+| allowFileAccessFromFileURLs | 是否允许从file:// URL访问文件 | bool | bool | void | no           |
+| allowUniversalAccessFromFileURLs | 是否允许从file:// URL进行通用访问 | bool | bool | void | no           |
+| blockNetworkImage | 是否阻止网络图片加载 | bool | bool | void | no           |
+| blockNetworkLoads | 是否阻止所有网络请求 | bool | bool | void | no           |
+| contentBlockers | 应用于WebView的内容阻止规则列表 | List | List<String> | void | yes          |
+| preferredContentMode | 首选内容渲染模式（例如desktop，mobile） | enum | ContentMode | void | no           |
+| minimumFontSize | 显示网页内容的最小字体大小 | int | int | void | no           |
+| minimumLogicalFontSize | 网页内容的最小逻辑字体大小 | int | int | void | no           |
+| layoutAlgorithm | HTML渲染使用的布局算法 | enum | LayoutAlgorithm | void | no           |
+| mixedContentMode | 控制混合HTTP/HTTPS内容的加载策略 | enum | MixedContentMode | void | yes          |
+| geolocationEnabled | 是否启用地理位置权限 | bool | bool | void | yes          |
+| databaseEnabled | 是否启用数据库存储 | bool | bool | void | no           |
+| appCacheEnabled | 是否启用应用程序缓存 | bool | bool | void | no           |
+| appCachePath | 存储应用程序缓存数据的路径 | String | String | void | no           |
+| textZoom | 页面文本缩放比例（默认100） | int | int | void | yes          |
+| enableNativeEmbedMode | 启用WebView的原生嵌入模式 | bool | bool | void | yes          |
+| onlineImageAccess | 控制是否可以访问在线图像资源 | bool | bool | void | no           |
+| blockNetwork | 是否阻止所有网络请求 | bool | bool | void | no           |
+| darkMode | 设置WebView的暗色模式行为 | enum | WebDarkMode | void | yes          |
+| fileAccess | 是否启用文件访问权限 | bool | bool | void | yes          |
+| domStorageAccess | 是否启用DOM存储访问 | bool | bool | void | yes          |
+| multiWindowAccess | 是否允许多窗口访问 | bool | bool | void | yes          |
+| initialScale | WebView的初始缩放比例（0表示默认） | int | int | void | yes          |
+| needInitialFocus | WebView是否需要初始焦点 | bool | bool | void | no           |
+| forceDark | 强制WebView内容使用暗色主题 | enum | WebDarkMode | void | yes          |
+| hardwareAcceleration | 是否启用硬件加速 | bool | bool | void | no           |
+| supportMultipleWindows | 是否支持多个窗口 | bool | bool | void | yes          |
+| setGeolocationEnabled | 启用/禁用地理位置支持 | function | bool | void | no           |
+| setTextZoom | 设置页面文本缩放比例（百分比值） | function | int | void | yes          |
+| setJavaScriptEnabled | 启用/禁用JavaScript执行 | function | bool | void | yes          |
+| setDomStorageEnabled | 启用/禁用DOM存储 | function | bool | void | yes          |
+| setSupportZoom | 启用/禁用缩放控制 | function | bool | void | no           |
+| setMixedContentMode | 设置混合内容（HTTP/HTTPS）处理方式 | function | MixedContentMode | void | no           |
+| setAllowFileAccess | 启用/禁用文件系统访问 | function | bool | void | yes          |
+| setDatabaseEnabled | 启用/禁用数据库存储 | function | bool | void | no           |
+| setMinimumFontSize | 设置网页内容的最小字体大小 | function | int | void | no           |
+| setLayoutAlgorithm | 设置HTML渲染的布局算法 | function | LayoutAlgorithm | void | no           |
 
 ---
 
@@ -171,16 +171,16 @@ flutter pub get
 | initialFile         | 要加载的初始本地文件路径          | String   | String? | String? | yes          |
 | initialData         | 要加载的初始HTML数据              | InAppWebViewInitialData | InAppWebViewInitialData? | InAppWebViewInitialData? | yes          |
 | onWebViewCreated    | WebView创建事件回调               | function | InAppWebViewController controller | void | yes          |
-| onLoadStart         | URL加载开始事件回调               | function | InAppWebViewController controller, WebUri? url | void | partially    |
+| onLoadStart         | URL加载开始事件回调               | function | InAppWebViewController controller, WebUri? url | void | yes          |
 | onLoadStop          | URL加载完成事件回调               | function | InAppWebViewController controller, WebUri? url | void | yes          |
-| onReceivedError     | 加载错误接收回调                  | function | InAppWebViewController controller, WebUri? url, WebResourceError error | void | partially    |
+| onReceivedError     | 加载错误接收回调                  | function | InAppWebViewController controller, WebUri? url, WebResourceError error | void | yes          |
 | onConsoleMessage    | 控制台消息回调                    | function | InAppWebViewController controller, ConsoleMessage consoleMessage | void | yes          |
 | shouldOverrideUrlLoading | URL加载拦截回调                | function | InAppWebViewController controller, NavigationAction navigationAction | Future<NavigationActionPolicy?> | yes          |
-| onJsAlert           | JavaScript警报对话框回调           | function | InAppWebViewController controller, JsAlertRequest jsAlertRequest | void | partially    |
-| onJsConfirm         | JavaScript确认对话框回调           | function | InAppWebViewController controller, JsConfirmRequest jsConfirmRequest | void | partially    |
+| onJsAlert           | JavaScript警报对话框回调           | function | InAppWebViewController controller, JsAlertRequest jsAlertRequest | void | yes          |
+| onJsConfirm         | JavaScript确认对话框回调           | function | InAppWebViewController controller, JsConfirmRequest jsConfirmRequest | void | yes          |
 | onPermissionRequest | 权限请求回调（摄像头/定位等）    | function | InAppWebViewController controller, PermissionRequest permissionRequest | void | yes          |
 | onDownloadStartRequest | 文件下载开始回调                | function | InAppWebViewController controller, DownloadStartRequest request | void | no           |
-| onContentSizeChanged| 内容大小变化回调                 | function | InAppWebViewController controller, Size contentSize | void | partially    |
+| onContentSizeChanged| 内容大小变化回调                 | function | InAppWebViewController controller, Size contentSize | void | no           |
 | onRenderProcessGone | 渲染进程崩溃回调                | function | InAppWebViewController controller, RenderProcessGoneDetail detail | void | no           |
 
 ---
@@ -189,50 +189,50 @@ flutter pub get
 
 | Name | Description | Type | Input | Output | ohos Support |
 |------|-------------|------|-------|--------|--------------|
-| getUrl | 获取当前页面的URL | function | / | Future<WebUri?> | yes |
-| getTitle | 获取当前页面的标题 | function | / | Future<String?> | yes |
-| getProgress | 获取当前页面的加载进度（0-100） | function | / | Future<int?> | yes |
-| loadUrl | 在WebView中加载指定的URL | function | URLRequest urlRequest, WebUri? allowingReadAccessTo | Future<void> | yes |
-| reload | 重新加载WebView | function | / | Future<void> | yes |
-| goBack | 在WebView的历史记录中向后导航 | function | / | Future<void> | partially |
-| setSettings | 使用新设置配置WebView | function | InAppWebViewSettings settings | Future<void> | partially |
-| getSettings | 获取当前的WebView配置 | function | / | Future<InAppWebViewSettings?> | partially |
-| evaluateJavascript | 执行JavaScript表达式并返回结果 | function | String source, ContentWorld? contentWorld | Future<dynamic> | yes |
-| loadData | 将HTML数据加载到WebView中 | function | String data, String mimeType = "text/html", String encoding = "utf8", WebUri? baseUrl, WebUri? historyUrl, WebUri? allowingReadAccessTo | Future<void> | yes |
-| postUrl | 使用POST请求加载指定的URL | function | WebUri url, Uint8List postData | Future<void> | yes |
-| getOriginalUrl | 获取当前页面的原始请求URL | function | / | Future<WebUri?> | yes |
-| getScrollX | 获取水平滚动位置 | function | / | Future<int?> | yes |
-| getScrollY | 获取垂直滚动位置 | function | / | Future<int?> | yes |
-| scrollTo | 滚动到指定坐标 | function | int x, int y, bool animated = false | Future<void> | yes |
-| scrollBy | 按指定的增量值滚动 | function | int x, int y, bool animated = false | Future<void> | yes |
-| canGoBack | 检查是否可以向后导航 | function | / | Future<bool> | partially |
-| canGoForward | 检查是否可以向前导航 | function | / | Future<bool> | partially |
-| goForward | 在WebView历史记录中向前导航 | function | / | Future<void> | no |
-| pauseTimers | 暂停WebView中的所有定时器 | function | / | Future<void> | no |
-| resumeTimers | 恢复WebView中的所有定时器 | function | / | Future<void> | no |
-| clearCache | 清除缓存 | function | / | Future<void> | no |
-| zoomBy | 按指定比例缩放 | function | double zoomFactor, bool animated = false | Future<void> | no |
-| getZoomScale | 获取当前缩放比例 | function | / | Future<double?> | no |
-| getCertificate | 获取SSL证书信息 | function | / | Future<SslCertificate?> | no |
-| createPdf | 创建PDF文档 | function | PDFConfiguration? pdfConfiguration | Future<Uint8List?> | no |
-| printCurrentPage | 打印当前页面 | function | PrintJobSettings? settings | Future<PrintJobController?> | no |
-| addJavaScriptHandler | 添加JavaScript消息处理程序 | function | String handlerName, JavaScriptHandlerCallback callback | void | partially |
-| removeJavaScriptHandler | 移除JavaScript消息处理程序 | function | String handlerName | JavaScriptHandlerCallback? | partially |
-| hasJavaScriptHandler | 检查指定的处理程序是否存在 | function | String handlerName | bool | partially |
-| canScrollVertically | 检查是否可以垂直滚动 | function | / | Future<bool> | yes |
-| canScrollHorizontally | 检查是否可以水平滚动 | function | / | Future<bool> | yes |
-| getHitTestResult | 获取触摸的HTML元素的命中测试结果 | function | / | Future<InAppWebViewHitTestResult?> | no |
-| getSelectedText | 获取WebView中的选定文本 | function | / | Future<String?> | no |
-| getContentHeight | 获取页面内容高度 | function | / | Future<int?> | yes |
-| getContentWidth | 获取页面内容宽度 | function | / | Future<int?> | yes |
-| pause | 暂停WebView | function | / | Future<void> | yes |
-| resume | 恢复WebView | function | / | Future<void> | yes |
-| pageDown | 向下滚动页面 | function | bool bottom | Future<bool> | yes |
-| pageUp | 向上滚动页面 | function | bool top | Future<bool> | yes |
-| setAllMediaPlaybackSuspended | 设置媒体播放状态 | function | bool suspended | Future<void> | no |
-| isInFullscreen | 检查是否处于全屏模式 | function | / | Future<bool> | no |
-| getDefaultUserAgent | 获取默认的User-Agent | static function | / | Future<String> | yes |
-| clearAllCache | 清除所有缓存 | static function | bool includeDiskFiles = true | Future<void> | yes |
+| getUrl | 获取当前页面的URL | function | / | Future<WebUri?> | yes          |
+| getTitle | 获取当前页面的标题 | function | / | Future<String?> | yes          |
+| getProgress | 获取当前页面的加载进度（0-100） | function | / | Future<int?> | yes          |
+| loadUrl | 在WebView中加载指定的URL | function | URLRequest urlRequest, WebUri? allowingReadAccessTo | Future<void> | yes          |
+| reload | 重新加载WebView | function | / | Future<void> | yes          |
+| goBack | 在WebView的历史记录中向后导航 | function | / | Future<void> | partially    |
+| setSettings | 使用新设置配置WebView | function | InAppWebViewSettings settings | Future<void> | partially    |
+| getSettings | 获取当前的WebView配置 | function | / | Future<InAppWebViewSettings?> | yes          |
+| evaluateJavascript | 执行JavaScript表达式并返回结果 | function | String source, ContentWorld? contentWorld | Future<dynamic> | yes          |
+| loadData | 将HTML数据加载到WebView中 | function | String data, String mimeType = "text/html", String encoding = "utf8", WebUri? baseUrl, WebUri? historyUrl, WebUri? allowingReadAccessTo | Future<void> | yes          |
+| postUrl | 使用POST请求加载指定的URL | function | WebUri url, Uint8List postData | Future<void> | yes          |
+| getOriginalUrl | 获取当前页面的原始请求URL | function | / | Future<WebUri?> | yes          |
+| getScrollX | 获取水平滚动位置 | function | / | Future<int?> | yes          |
+| getScrollY | 获取垂直滚动位置 | function | / | Future<int?> | yes          |
+| scrollTo | 滚动到指定坐标 | function | int x, int y, bool animated = false | Future<void> | yes          |
+| scrollBy | 按指定的增量值滚动 | function | int x, int y, bool animated = false | Future<void> | yes          |
+| canGoBack | 检查是否可以向后导航 | function | / | Future<bool> | yes          |
+| canGoForward | 检查是否可以向前导航 | function | / | Future<bool> | yes    |
+| goForward | 在WebView历史记录中向前导航 | function | / | Future<void> | no           |
+| pauseTimers | 暂停WebView中的所有定时器 | function | / | Future<void> | no           |
+| resumeTimers | 恢复WebView中的所有定时器 | function | / | Future<void> | no           |
+| clearCache | 清除缓存 | function | / | Future<void> | no           |
+| zoomBy | 按指定比例缩放 | function | double zoomFactor, bool animated = false | Future<void> | no           |
+| getZoomScale | 获取当前缩放比例 | function | / | Future<double?> | no           |
+| getCertificate | 获取SSL证书信息 | function | / | Future<SslCertificate?> | no           |
+| createPdf | 创建PDF文档 | function | PDFConfiguration? pdfConfiguration | Future<Uint8List?> | no           |
+| printCurrentPage | 打印当前页面 | function | PrintJobSettings? settings | Future<PrintJobController?> | no           |
+| addJavaScriptHandler | 添加JavaScript消息处理程序 | function | String handlerName, JavaScriptHandlerCallback callback | void | yes          |
+| removeJavaScriptHandler | 移除JavaScript消息处理程序 | function | String handlerName | JavaScriptHandlerCallback? | yes          |
+| hasJavaScriptHandler | 检查指定的处理程序是否存在 | function | String handlerName | bool | yes          |
+| canScrollVertically | 检查是否可以垂直滚动 | function | / | Future<bool> | yes          |
+| canScrollHorizontally | 检查是否可以水平滚动 | function | / | Future<bool> | yes          |
+| getHitTestResult | 获取触摸的HTML元素的命中测试结果 | function | / | Future<InAppWebViewHitTestResult?> | no           |
+| getSelectedText | 获取WebView中的选定文本 | function | / | Future<String?> | no           |
+| getContentHeight | 获取页面内容高度 | function | / | Future<int?> | yes          |
+| getContentWidth | 获取页面内容宽度 | function | / | Future<int?> | yes          |
+| pause | 暂停WebView | function | / | Future<void> | yes          |
+| resume | 恢复WebView | function | / | Future<void> | yes          |
+| pageDown | 向下滚动页面 | function | bool bottom | Future<bool> | yes          |
+| pageUp | 向上滚动页面 | function | bool top | Future<bool> | yes          |
+| setAllMediaPlaybackSuspended | 设置媒体播放状态 | function | bool suspended | Future<void> | no           |
+| isInFullscreen | 检查是否处于全屏模式 | function | / | Future<bool> | no           |
+| getDefaultUserAgent | 获取默认的User-Agent | static function | / | Future<String> | yes          |
+| clearAllCache | 清除所有缓存 | static function | bool includeDiskFiles = true | Future<void> | yes          |
 
 ---
 
@@ -240,14 +240,14 @@ flutter pub get
 
 | Name         | Description                         | Type     | Input | Output | ohos Support |
 |--------------|-------------------------------------|----------|-------|--------|--------------|
-| localStorage | 表示 `window.localStorage`          | Object   | /     | LocalStorage | yes      |
-| sessionStorage | 表示 `window.sessionStorage`      | Object   | /     | SessionStorage | yes      |
-| length       | 返回存储项的数量                  | function | /     | Future<int?> | partially |
-| setItem      | 添加/更新一个存储项               | function | String key, dynamic value | Future<void> | yes      |
-| getItem      | 获取一个存储项                    | function | String key | Future<dynamic> | yes      |
-| removeItem   | 移除一个存储项                    | function | String key | Future<void> | yes      |
-| clear        | 清除所有存储项                    | function | /     | Future<void> | yes      |
-| key          | 获取指定索引处的键名              | function | int index | Future<String> | partially |
+| localStorage | 表示 `window.localStorage`          | Object   | /     | LocalStorage | yes          |
+| sessionStorage | 表示 `window.sessionStorage`      | Object   | /     | SessionStorage | yes          |
+| length       | 返回存储项的数量                  | function | /     | Future<int?> | yes         |
+| setItem      | 添加/更新一个存储项               | function | String key, dynamic value | Future<void> | yes          |
+| getItem      | 获取一个存储项                    | function | String key | Future<dynamic> | yes          |
+| removeItem   | 移除一个存储项                    | function | String key | Future<void> | yes          |
+| clear        | 清除所有存储项                    | function | /     | Future<void> | yes          |
+| key          | 获取指定索引处的键名              | function | int index | Future<String> | yes    |
 
 ---
 
@@ -289,9 +289,9 @@ flutter pub get
 | clearMatches          | 清除所有匹配高亮             | function | /                              | Future<void>         | yes          |
 | setSearchText         | 设置搜索文本值                | function | String? searchText             | Future<void>         | yes          |
 | getSearchText         | 获取当前搜索文本              | function | /                              | Future<String?>       | yes          |
-| isFindNavigatorVisible| 检查查找导航器是否可见       | function | /                              | Future<bool?>        | partially    |
-| presentFindNavigator  | 显示查找导航器                | function | /                              | Future<void>         | partially    |
-| dismissFindNavigator  | 隐藏查找导航器                | function | /                              | Future<void>         | partially    |
+| isFindNavigatorVisible| 检查查找导航器是否可见       | function | /                              | Future<bool?>        | no           |
+| presentFindNavigator  | 显示查找导航器                | function | /                              | Future<void>         | no           |
+| dismissFindNavigator  | 隐藏查找导航器                | function | /                              | Future<void>         | no           |
 | onFindResultReceived  | 查找结果回调                  | function | void Function(controller, int activeMatchOrdinal, int numberOfMatches, bool isDoneCounting)? | void | yes          |
 
 ---
@@ -314,11 +314,11 @@ flutter pub get
 | endRefreshing         | 结束刷新动画                     | function | /                         | Future<void>         | yes          |
 | isEnabled             | 检查刷新功能是否启用             | function | /                         | Future<bool>         | yes          |
 | isRefreshing          | 检查是否正在刷新                 | function | /                         | Future<bool>         | yes          |
-| setColor              | 设置刷新指示器颜色               | function | Color color               | Future<void>         | partially    |
-| setBackgroundColor    | 设置刷新背景颜色                 | function | Color color               | Future<void>         | partially    |
+| setColor              | 设置刷新指示器颜色               | function | Color color               | Future<void>         | no           |
+| setBackgroundColor    | 设置刷新背景颜色                 | function | Color color               | Future<void>         | no           |
 | setDistanceToTriggerSync | 设置触发刷新的距离             | function | int distanceToTriggerSync | Future<void>         | no           |
 | setSlingshotDistance  | 设置弹性回弹距离（iOS 特有）    | function | int slingshotDistance     | Future<void>         | no           |
-| setIndicatorSize      | 设置指示器大小（Android 特有）   | function | PullToRefreshSize size    | Future<void>         | partially    |
+| setIndicatorSize      | 设置指示器大小（Android 特有）   | function | PullToRefreshSize size    | Future<void>         | no           |
 | setStyledTitle        | 设置刷新标题（iOS 特有）        | function | AttributedString attributedTitle | Future<void> | no           |
 
 ---
@@ -327,13 +327,13 @@ flutter pub get
 
 | Name                  | Description                        | Type     | Input                     | Output               | ohos Support |
 |-----------------------|------------------------------------|----------|---------------------------|----------------------|--------------|
-| handle                | 处理指定路径的资源请求           | function | String path               | Future<WebResourceResponse?> | partially |
+| handle                | 处理指定路径的资源请求           | function | String path               | Future<WebResourceResponse?> | yes |
 | path                  | 资源路径匹配规则                 | String   | /                         | String               | yes          |
 | type                  | 路径处理器类型                   | String   | /                         | String               | yes          |
 | AssetsPathHandler     | 资源文件处理器                   | Object   | String path               | AssetsPathHandler    | yes          |
-| ResourcesPathHandler  | 资源文件处理器                   | Object   | String path               | ResourcesPathHandler | partially    |
+| ResourcesPathHandler  | 资源文件处理器                   | Object   | String path               | ResourcesPathHandler | yes    |
 | InternalStoragePathHandler | 内部存储处理器                | Object   | String path, String directory | InternalStoragePathHandler | no |
-| CustomPathHandler     | 自定义路径处理器                 | Object   | String path               | CustomPathHandler    | partially    |
+| CustomPathHandler     | 自定义路径处理器                 | Object   | String path               | CustomPathHandler    | yes    |
 
 ---
 
@@ -341,9 +341,9 @@ flutter pub get
 
 | Name                  | Description                        | Type     | Input                     | Output               | ohos Support |
 |-----------------------|------------------------------------|----------|---------------------------|----------------------|--------------|
-| ContentBlocker        | 内容阻止规则容器                 | Object   | ContentBlockerTrigger trigger, ContentBlockerAction action | ContentBlocker | partially |
-| trigger               | 触发规则定义                     | ContentBlockerTrigger | / | ContentBlockerTrigger | partially |
-| action                | 触发后的执行操作                 | ContentBlockerAction | / | ContentBlockerAction | partially |
+| ContentBlocker        | 内容阻止规则容器                 | Object   | ContentBlockerTrigger trigger, ContentBlockerAction action | ContentBlocker | yes |
+| trigger               | 触发规则定义                     | ContentBlockerTrigger | / | ContentBlockerTrigger | yes |
+| action                | 触发后的执行操作                 | ContentBlockerAction | / | ContentBlockerAction | yes |
 | urlFilter             | URL 匹配正则表达式              | String   | String urlFilter          | String               | yes          |
 | urlFilterIsCaseSensitive | URL 匹配是否区分大小写         | bool     | bool urlFilterIsCaseSensitive = false | bool | yes |
 | resourceType          | 资源类型过滤列表                | List<ContentBlockerTriggerResourceType> | List<ContentBlockerTriggerResourceType> resourceType = const [] | List<ContentBlockerTriggerResourceType> | no |
@@ -351,8 +351,8 @@ flutter pub get
 | unlessDomain          | 排除的域名列表                  | List<String> | List<String> unlessDomain = const [] | List<String> | yes |
 | loadType              | 加载类型过滤                     | List<ContentBlockerTriggerLoadType> | List<ContentBlockerTriggerLoadType> loadType = const [] | List<ContentBlockerTriggerLoadType> | no |
 | ifFrameUrl            | iframe URL 匹配规则              | List<String> | List<String> ifFrameUrl = const [] | List<String> | no |
-| unlessTopUrl          | 排除的主文档URL                | List<String> | List<String> unlessTopUrl = const [] | List<String> | partially |
-| type                  | 操作类型 (block/display-none等) | enum     | ContentBlockerActionType type | ContentBlockerActionType | partially |
+| unlessTopUrl          | 排除的主文档URL                | List<String> | List<String> unlessTopUrl = const [] | List<String> | yes |
+| type                  | 操作类型 (block/display-none等) | enum     | ContentBlockerActionType type | ContentBlockerActionType | yes |
 | selector              | CSS选择器 (仅 display-none)     | String   | String? selector          | String?              | no           |
 
 ---
@@ -376,30 +376,30 @@ flutter pub get
 
 | Name                  | Description                       | Type     | Input | Output | ohos Support |
 |-----------------------|-----------------------------------|----------|-------|--------|--------------|
-| openUrlRequest        | 使用指定的 URLRequest 打开网页   | function | URLRequest urlRequest, InAppBrowserClassOptions? options, InAppBrowserClassSettings? settings | Future<void> | yes |
-| openFile              | 打开本地文件                    | function | String assetFilePath, InAppBrowserClassOptions? options, InAppBrowserClassSettings? settings | Future<void> | partially |
-| openData              | 打开 HTML 数据                  | function | String data, String mimeType = "text/html", String encoding = "utf8", WebUri? baseUrl, WebUri? historyUrl, InAppBrowserClassSettings? settings | Future<void> | yes |
-| show                  | 显示浏览器窗口                  | function | / | Future<void> | yes |
-| hide                  | 隐藏浏览器窗口                  | function | / | Future<void> | yes |
-| close                 | 关闭浏览器窗口                  | function | / | Future<void> | yes |
-| setSettings           | 设置浏览器配置                  | function | InAppBrowserClassSettings settings | Future<void> | partially |
-| getSettings           | 获取当前配置                    | function | / | Future<InAppBrowserClassSettings?> | partially |
-| addMenuItem           | 添加菜单项                      | function | InAppBrowserMenuItem menuItem | void | no |
-| removeMenuItem        | 移除菜单项                      | function | InAppBrowserMenuItem menuItem | bool | no |
-| isHidden              | 检查浏览器是否隐藏              | function | / | Future<bool> | yes |
-| isOpened              | 检查浏览器是否已打开            | function | / | bool | yes |
-| onBrowserCreated      | 浏览器创建回调                  | function | / | void | yes |
-| onLoadStart           | 页面加载开始回调                | function | WebUri? url | void | yes |
-| onLoadStop            | 页面加载完成回调                | function | WebUri? url | void | yes |
-| onLoadError           | 加载错误回调                    | function | WebUri? url, int code, String message | void | yes |
-| onProgressChanged     | 加载进度变化回调                | function | int progress | void | yes |
-| onTitleChanged        | 页面标题变化回调                | function | String? title | void | yes |
-| onExit                | 浏览器退出回调                  | function | / | void | no |
-| onConsoleMessage      | 控制台消息回调                  | function | ConsoleMessage consoleMessage | void | yes |
-| onReceivedIcon        | 网站图标接收回调               | function | Uint8List icon | void | no |
-| onPermissionRequest   | 权限请求回调                   | function | PermissionRequest permissionRequest | Future<PermissionResponse?> | yes |
-| onJsAlert             | JavaScript 弹窗回调              | function | JsAlertRequest jsAlertRequest | Future<JsAlertResponse?> | yes |
-| onJsConfirm           | JavaScript 确认框回调           | function | JsConfirmRequest jsConfirmRequest | Future<JsConfirmResponse?> | yes |
+| openUrlRequest        | 使用指定的 URLRequest 打开网页   | function | URLRequest urlRequest, InAppBrowserClassOptions? options, InAppBrowserClassSettings? settings | Future<void> | no          |
+| openFile              | 打开本地文件                    | function | String assetFilePath, InAppBrowserClassOptions? options, InAppBrowserClassSettings? settings | Future<void> | no           |
+| openData              | 打开 HTML 数据                  | function | String data, String mimeType = "text/html", String encoding = "utf8", WebUri? baseUrl, WebUri? historyUrl, InAppBrowserClassSettings? settings | Future<void> | no          |
+| show                  | 显示浏览器窗口                  | function | / | Future<void> | yes          |
+| hide                  | 隐藏浏览器窗口                  | function | / | Future<void> | yes          |
+| close                 | 关闭浏览器窗口                  | function | / | Future<void> | yes          |
+| setSettings           | 设置浏览器配置                  | function | InAppBrowserClassSettings settings | Future<void> | partially    |
+| getSettings           | 获取当前配置                    | function | / | Future<InAppBrowserClassSettings?> | yes          |
+| addMenuItem           | 添加菜单项                      | function | InAppBrowserMenuItem menuItem | void | no           |
+| removeMenuItem        | 移除菜单项                      | function | InAppBrowserMenuItem menuItem | bool | no           |
+| isHidden              | 检查浏览器是否隐藏              | function | / | Future<bool> | yes          |
+| isOpened              | 检查浏览器是否已打开            | function | / | bool | yes          |
+| onBrowserCreated      | 浏览器创建回调                  | function | / | void | yes          |
+| onLoadStart           | 页面加载开始回调                | function | WebUri? url | void | yes          |
+| onLoadStop            | 页面加载完成回调                | function | WebUri? url | void | yes          |
+| onLoadError           | 加载错误回调                    | function | WebUri? url, int code, String message | void | yes          |
+| onProgressChanged     | 加载进度变化回调                | function | int progress | void | yes          |
+| onTitleChanged        | 页面标题变化回调                | function | String? title | void | yes          |
+| onExit                | 浏览器退出回调                  | function | / | void | no           |
+| onConsoleMessage      | 控制台消息回调                  | function | ConsoleMessage consoleMessage | void | yes          |
+| onReceivedIcon        | 网站图标接收回调               | function | Uint8List icon | void | no           |
+| onPermissionRequest   | 权限请求回调                   | function | PermissionRequest permissionRequest | Future<PermissionResponse?> | yes          |
+| onJsAlert             | JavaScript 弹窗回调              | function | JsAlertRequest jsAlertRequest | Future<JsAlertResponse?> | yes          |
+| onJsConfirm           | JavaScript 确认框回调           | function | JsConfirmRequest jsConfirmRequest | Future<JsConfirmResponse?> | yes          |
 
 ---
 
@@ -471,34 +471,6 @@ flutter pub get
 
 ---
 
-### ContextMenu API 
-
-| Name                     | Description                          | Type     | Input | Output | ohos Support |
-|--------------------------|--------------------------------------|----------|-------|--------|--------------|
-| onCreateContextMenu      | 构建上下文菜单时触发               | function | InAppWebViewHitTestResult hitTestResult | void | partially |
-| onHideContextMenu        | 上下文菜单隐藏时触发               | function | / | void | partially |
-| onContextMenuActionItemClicked | 上下文菜单项点击时触发         | function | ContextMenuItem contextMenuItem | void | partially |
-| options                  | 已被 settings 替代                 | enum     | / | void | no |
-| settings                 | 上下文菜单配置                      | ContextMenuSettings_ | / | ContextMenuSettings? | partially |
-| menuItems                | 自定义上下文菜单项列表              | List<ContextMenuItem_> | / | List<ContextMenuItem> | partially |
-
----
-
-### WebViewFeature API 
-
-| Name                         | Description                          | Type     | Input | Output | ohos Support |
-|------------------------------|--------------------------------------|----------|-------|--------|--------------|
-| CREATE_WEB_MESSAGE_CHANNEL    | 创建 WebMessageChannel 的能力         | enum     | / | / | partially |
-| DISABLED_ACTION_MODE_MENU_ITEMS | 禁用 ActionMode 菜单项           | enum     | / | / | partially |
-| FORCE_DARK                   | 强制暗色模式                       | enum     | / | / | partially |
-| SAFE_BROWSING_ALLOWLIST     | 安全浏览白名单                     | enum     | / | / | partially |
-| SERVICE_WORKER_BASIC_USAGE  | ServiceWorker 基本功能             | enum     | / | / | partially |
-| DOCUMENT_START_SCRIPT       | 文档开始脚本注入                   | enum     | / | / | partially |
-| SUPPRESS_ERROR_PAGE         | 抑制错误页面                       | enum     | / | / | partially |
-| WEB_MESSAGE_LISTENER        | Web 消息监听器                    | enum     | / | / | partially |
-
----
-
 ### WebAuthenticationSession API 
 
 | Name                  | Description                          | Type     | Input | Output | ohos Support |
@@ -561,6 +533,7 @@ flutter pub get
 ## 4. 遗留问题
 
 - [ ] ohos端本地资源跨域问题: [issues#94](https://gitcode.com/openharmony-sig/flutter_inappwebview/issues/94)
+- [ ] ohos端goBack无法返回到上一层页面问题: [issues#141](https://gitcode.com/openharmony-sig/flutter_inappwebview/issues/141)
 
 ## 5. 其他
 
