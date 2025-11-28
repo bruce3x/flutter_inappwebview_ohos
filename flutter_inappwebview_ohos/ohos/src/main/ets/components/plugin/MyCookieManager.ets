@@ -98,20 +98,33 @@ export default class MyCookieManager extends ChannelDelegateImpl {
   public setCookie(url: string, name: string, value: string, domain: string, path: string,
                    expiresDate: number | null, maxAge: number, isSecure: boolean, isHttpOnly: boolean, sameSite: string, result: MethodResult): void {
 
-    if(!web_webview.WebCookieManager.isCookieAllowed()) {
+    if (!web_webview.WebCookieManager.isCookieAllowed()) {
       result.success(false);
       return;
     }
 
     try {
-      web_webview.WebCookieManager.configCookie(url, name + "=" + value)
-      web_webview.WebCookieManager.configCookie(url, "Path=" + path)
-      if (domain != null) web_webview.WebCookieManager.configCookie(url, "Domain=" + domain)
-      if (expiresDate != null) web_webview.WebCookieManager.configCookie(url, "Expires=" + this.getCookieExpirationDate(expiresDate))
-      if (maxAge != null) web_webview.WebCookieManager.configCookie(url, "Max-Age=" + maxAge.toString())
-      if (isSecure != null && isSecure) web_webview.WebCookieManager.configCookie(url, "Secure=" + isSecure)
-      if (isHttpOnly != null && isHttpOnly) web_webview.WebCookieManager.configCookie(url, "HttpOnly=" + isHttpOnly)
-      if (sameSite != null) web_webview.WebCookieManager.configCookie(url, "SameSite=" + sameSite)
+      let cookieValue = name + "=" + value + "; Path=" + path;
+
+      if (domain != null) {
+        cookieValue += "; Domain=" + domain;
+      }
+      if (expiresDate != null) {
+        cookieValue += "; Expires=" + this.getCookieExpirationDate(expiresDate);
+      }
+      if (maxAge != null) {
+        cookieValue += "; Max-Age=" + maxAge.toString();
+      }
+      if (isSecure) {
+        cookieValue += "; Secure";
+      }
+      if (isHttpOnly) {
+        cookieValue += "; HttpOnly";
+      }
+      if (sameSite != null) {
+        cookieValue += "; SameSite=" + sameSite;
+      }
+      web_webview.WebCookieManager.configCookie(url, cookieValue)
       result.success(true)
     } catch (error) {
       let e: business_error.BusinessError = error as business_error.BusinessError
@@ -127,16 +140,12 @@ export default class MyCookieManager extends ChannelDelegateImpl {
     if(web_webview.WebCookieManager.fetchCookieSync(url) == "") return cookieListMap
 
     /// Android中同样只获取了setCookies中“name=value”这一段，因此目前先这样写着
-    let cookies: string[] = web_webview.WebCookieManager.fetchCookieSync(url).split(";", 1)
+    let cookies: string[] = web_webview.WebCookieManager.fetchCookieSync(url).split(";")
 
-    for(let cookie of cookies) {
-      let cookieParams: string[] = cookie.split(";");
-      if (cookieParams.length == 0) continue;
-
-      let nameValue: string[] = cookieParams[0].split("=", 2);
+    for (let cookie of cookies) {
+      let nameValue: string[] = cookie.split("=");
       let name: string = nameValue[0].trim();
       let value: string = (nameValue.length > 1) ? nameValue[1].trim() : "";
-
       let cookieMap: Map<string, Any> = new Map<string, Any>()
       cookieMap.set("name", name);
       cookieMap.set("value", value);
@@ -147,48 +156,6 @@ export default class MyCookieManager extends ChannelDelegateImpl {
       cookieMap.set("isSecure", null);
       cookieMap.set("isHttpOnly", null);
       cookieMap.set("path", null);
-
-      if(web_webview.WebCookieManager.isCookieAllowed()) {
-        cookieMap.set("isSecure", false);
-        cookieMap.set("isHttpOnly", false);
-
-        for (let i = 1; i < cookieParams.length; i++) {
-          let cookieParamNameValue: string[] = cookieParams[i].split("=", 2);
-          let cookieParamName: string = cookieParamNameValue[0].trim();
-          let cookieParamValue: string = (cookieParamNameValue.length > 1) ? cookieParamNameValue[1].trim() : "";
-
-          if (cookieParamName.localeCompare("Expires", undefined, { sensitivity: 'accent' }) == 0) {
-            try{
-              let dateFormat = new Intl.DateTimeFormat("en-US", {weekday: 'short', day: '2-digit',
-                month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'GMT'})
-              let expiryDate: Date = new Date(dateFormat.format(new Date(cookieParamValue)))
-              if(expiryDate != null) {
-                cookieMap.set("expiresDate", expiryDate.getTime());
-              }
-            } catch (e) {
-              console.error(LOG_TAG, "", e);
-            }
-          } else if (cookieParamName.localeCompare("Max-Age", undefined, { sensitivity: 'accent' }) == 0) {
-            try {
-              let maxAge: number = Number(cookieParamValue);
-              cookieMap.set("expiresDate", await systemDateTime.getCurrentTime(false) + maxAge)
-            } catch (e) {
-              console.error(LOG_TAG, "", e)
-            }
-          } else if (cookieParamName.localeCompare("Domain", undefined, { sensitivity: 'accent' }) == 0) {
-            cookieMap.set("domain", cookieParamValue)
-          } else if (cookieParamName.localeCompare("SameSite", undefined, { sensitivity: 'accent' }) == 0) {
-            cookieMap.set("sameSite", cookieParamValue)
-          } else if (cookieParamName.localeCompare("Secure", undefined, { sensitivity: 'accent' }) == 0) {
-            cookieMap.set("isSecure", true)
-          } else if (cookieParamName.localeCompare("HttpOnly", undefined, { sensitivity: 'accent' }) == 0) {
-            cookieMap.set("isHttpOnly", true)
-          } else if (cookieParamName.localeCompare("Path", undefined, { sensitivity: 'accent' }) == 0) {
-            cookieMap.set("path", cookieParamValue)
-          }
-        }
-      }
-
       cookieListMap.add(cookieMap)
     }
 
@@ -196,16 +163,15 @@ export default class MyCookieManager extends ChannelDelegateImpl {
   }
 
   public deleteCookie(url: string, name: string, domain: string, path: string, result: MethodResult): void {
-    if(!web_webview.WebCookieManager.isCookieAllowed()) {
+    if (!web_webview.WebCookieManager.isCookieAllowed()) {
       result.success(false);
       return;
     }
-
     try {
-      web_webview.WebCookieManager.configCookie(url, name + "=")
-      web_webview.WebCookieManager.configCookie(url, "Path=" + path)
-      web_webview.WebCookieManager.configCookie(url, "Max-Age=-1")
-      if (domain != null) web_webview.WebCookieManager.configCookie(url, "Domain=" + domain)
+      let cookieValue = name + "=; Path=" + path + "; Max-Age=-1";
+      if (domain != null)
+        cookieValue += "; Domain=" + domain;
+      web_webview.WebCookieManager.configCookieSync(url, cookieValue);
       result.success(true)
     } catch (error) {
       let e: business_error.BusinessError = error as business_error.BusinessError
@@ -214,21 +180,19 @@ export default class MyCookieManager extends ChannelDelegateImpl {
   }
 
   public deleteCookies(url: string, domain: string, path: string, result: MethodResult): void {
-    if(!web_webview.WebCookieManager.isCookieAllowed()) {
+    if (!web_webview.WebCookieManager.isCookieAllowed()) {
       result.success(false);
       return;
     }
-
     let cookiesString: string = web_webview.WebCookieManager.fetchCookieSync(url)
     if (cookiesString != null) {
-      for(let cookiesValue of cookiesString.split(";")) {
-        let nameValue: string[] = cookiesValue.split("=", 2)
+      for (let cookiesValue of cookiesString.split(";")) {
+        let nameValue: string[] = cookiesValue.split("=")
         let name: string = nameValue[0].trim()
-
-        web_webview.WebCookieManager.configCookie(url, name + "=")
-        web_webview.WebCookieManager.configCookie(url, "Path=" + path)
-        web_webview.WebCookieManager.configCookie(url, "Max-Age=-1")
-        if (domain != null) web_webview.WebCookieManager.configCookie(url, "Domain=" + domain)
+        let cookieValue = name + "=; Path=" + path + "; Max-Age=-1";
+        if (domain != null)
+          cookieValue += "; Domain=" + domain;
+        web_webview.WebCookieManager.configCookieSync(url, cookieValue)
       }
     }
 
@@ -236,7 +200,7 @@ export default class MyCookieManager extends ChannelDelegateImpl {
   }
 
   public deleteAllCookies(result: MethodResult): void {
-    if(!web_webview.WebCookieManager.isCookieAllowed()) {
+    if (!web_webview.WebCookieManager.isCookieAllowed()) {
       result.success(false);
       return;
     }
@@ -250,7 +214,7 @@ export default class MyCookieManager extends ChannelDelegateImpl {
   }
 
   public removeSessionCookies(result: MethodResult): void {
-    if(!web_webview.WebCookieManager.isCookieAllowed()) {
+    if (!web_webview.WebCookieManager.isCookieAllowed()) {
       result.success(false);
       return;
     }
