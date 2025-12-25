@@ -15,7 +15,7 @@
 
 import { Any } from '@ohos/flutter_ohos';
 import BaseCallbackResultImpl from './BaseCallbackResultImpl';
-import napi from 'libentry.so';
+import napi from 'libinappwebview.so';
 
 export default class SyncBaseCallbackResultImpl<T> extends BaseCallbackResultImpl<T> {
   public result: T | null = null;
