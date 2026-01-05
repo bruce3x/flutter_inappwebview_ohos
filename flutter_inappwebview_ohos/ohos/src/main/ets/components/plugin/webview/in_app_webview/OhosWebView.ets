@@ -101,8 +101,7 @@ export struct OhosWebView {
     Web(
       {
         src: this.inAppWebView?.getLoadUrl(),
-        controller: this.controller,
-        renderMode: RenderMode.SYNC_RENDER
+        controller: this.controller
       })
       .keyboardAvoidMode(WebKeyboardAvoidMode.RESIZE_VISUAL)
       .onControllerAttached(()=>{
