@@ -24,7 +24,8 @@ export default class Util {
 
   /// android.text.TextUtils未找对应的，未完善
   public static replaceAll(s: string, oldString: string, newString: string): string {
-    return s.replace(new RegExp(oldString, 'g'), newString)
+    let escapedOldString = oldString.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return s.replace(new RegExp(escapedOldString, 'g'), newString);
   }
 
   public static getOrDefault(map: Map<string, Any>, key: string, defaultValue: Any): Any {
