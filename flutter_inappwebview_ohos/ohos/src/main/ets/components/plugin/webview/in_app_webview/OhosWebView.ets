@@ -21,7 +21,7 @@ import { FlutterWebView } from './FlutterWebView'
 import InAppWebView from './InAppWebView'
 import EventConstant from '../../EventConstant'
 import { JSON, List } from '@kit.ArkTS';
-import { BusinessError } from '@kit.BasicServicesKit';
+import { commonEventManager, BusinessError } from '@kit.BasicServicesKit';
 
 @Component
 export struct OhosWebView {
@@ -50,6 +50,8 @@ export struct OhosWebView {
   @State isEnableRefresh: boolean = false
   @State startScripts: Array<ScriptItem> = [];
   @State cacheEnabled: boolean = true
+  lastExecTime = 0;
+  private subscriber: commonEventManager.CommonEventSubscriber | null = null;
 
   aboutToAppear(): void {
     this.isEnableRefresh = this.inAppWebView!.getPullToRefreshLayout().settings.enabled;
@@ -68,14 +70,34 @@ export struct OhosWebView {
       this.cacheEnabled = enable;
     });
 
+    commonEventManager.createSubscriber(
+      { events: ["usual.event.CLICK_STATUSBAR"] }, (err, subscriber) => {
+      this.subscriber = subscriber
+      if(subscriber !== null) {
+        commonEventManager.subscribe(subscriber, (err, data) => {
+          this.throttle(() => {
+            this.controller?.scrollTo(0, 0, 1000);
+          }, 1000)
+        })
+      }
+    });
+
     //不知道为什么这个静态方法必须要在aboutToAppear里面设置才能生效？
     web_webview.WebviewController.setWebDebuggingAccess(this.inAppWebView!.isDebuggingEnabled());
   }
 
+  throttle(func: Function, delay: number) {
+    const currentTime = Date.now();
+    if (currentTime - this.lastExecTime >= delay) {
+      func();
+      this.lastExecTime = currentTime;
+    }
+  }
   aboutToDisappear(): void {
     let context = getContext() as common.UIAbilityContext;
     context.eventHub.off(EventConstant.EVENT_PULL_SETREFRESHING);
     context.eventHub.off(EventConstant.EVENT_UPDATE_STARTSCRIPTS);
+    commonEventManager.unsubscribe(this.subscriber);
   }
 
   build() {
