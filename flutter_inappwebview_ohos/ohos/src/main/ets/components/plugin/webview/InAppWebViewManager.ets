@@ -23,9 +23,13 @@ import { FlutterWebView } from './in_app_webview/FlutterWebView';
 import { Context } from '@kit.AbilityKit';
 import web_webview from '@ohos.web.webview';
 import business_error from '@ohos.base';
+import { webview } from '@kit.ArkWeb';
+import { Log } from '@ohos/flutter_ohos';
+import { deviceInfo } from '@kit.BasicServicesKit';
 
 const LOG_TAG = "InAppWebViewManager"
 const METHOD_CHANNEL_NAME = "com.pichillilorenzo/flutter_inappwebview_manager"
+const SDK_API_VERSION_18 = 18;
 
 export class InAppWebViewManager extends ChannelDelegateImpl {
 
@@ -49,9 +53,11 @@ export class InAppWebViewManager extends ChannelDelegateImpl {
   onMethodCall(call: MethodCall, result: MethodResult): void {
     switch (call.method) {
       case "getDefaultUserAgent":
-        if (this.plugin != null) {
-          result.success(this.controller.getUserAgent());
-        } else {
+        try {
+          result.success(webview.WebviewController.getDefaultUserAgent());
+        } catch (error) {
+          const err: BusinessError = error as BusinessError;
+          Log.e(LOG_TAG, `Failed to call the getDefaultUserAgent. Code: ${err.code}, message: ${err.message}`);
           result.success(null);
         }
         break;
@@ -115,21 +121,23 @@ export class InAppWebViewManager extends ChannelDelegateImpl {
         result.success(true);
         break;
       case "clearAllCache":
-      // {
-      //   Context context = null;
-      //   if (plugin != null) {
-      //     context = plugin.activity;
-      //     if (context == null) {
-      //       context = plugin.applicationContext;
-      //     }
-      //     if (context != null) {
-      //       boolean includeDiskFiles = (boolean) call.argument("includeDiskFiles");
-      //       clearAllCache(context, includeDiskFiles);
-      //     }
-      //   }
-      // }
-        result.success(true);
-        break;
+ 	      if (deviceInfo.sdkApiVersion >= SDK_API_VERSION_18) {
+ 	        try {
+ 	          let includeDiskFiles: boolean = call.argument("includeDiskFiles") as boolean;
+ 	          webview.WebviewController.removeAllCache(includeDiskFiles);
+ 	          result.success(true);
+ 	        } catch (error) {
+ 	          const err: BusinessError = error as BusinessError;
+ 	          Log.e(LOG_TAG, `Failed to call the clearAllCache. Code: ${err.code}, message: ${err.message}`);
+ 	          result.error(`Code: ${err.code}`, "Failed to call the clearAllCache.", null);
+ 	        }
+ 	      } else {
+ 	        Log.w(LOG_TAG, "Failed to call the clearAllCache. " +
+            "Cause: The 'removeAllCache' API is supported since SDK version 18. " +
+            "Please upgrade the SDK version or switch to call the 'clearCache' API on the business side.");
+ 	        result.error('error', "Failed to call the clearAllCache.", null);
+ 	      }
+ 	      break;
       default:
         result.notImplemented();
     }
