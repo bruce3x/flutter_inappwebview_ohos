@@ -125,18 +125,16 @@ export class InAppWebViewManager extends ChannelDelegateImpl {
  	        try {
  	          let includeDiskFiles: boolean = call.argument("includeDiskFiles") as boolean;
  	          webview.WebviewController.removeAllCache(includeDiskFiles);
- 	          result.success(true);
  	        } catch (error) {
  	          const err: BusinessError = error as BusinessError;
  	          Log.e(LOG_TAG, `Failed to call the clearAllCache. Code: ${err.code}, message: ${err.message}`);
- 	          result.error(`Code: ${err.code}`, "Failed to call the clearAllCache.", null);
  	        }
  	      } else {
  	        Log.w(LOG_TAG, "Failed to call the clearAllCache. " +
             "Cause: The 'removeAllCache' API is supported since SDK version 18. " +
             "Please upgrade the SDK version or switch to call the 'clearCache' API on the business side.");
- 	        result.error('error', "Failed to call the clearAllCache.", null);
  	      }
+        result.success(true);
  	      break;
       default:
         result.notImplemented();
