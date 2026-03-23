@@ -31,7 +31,7 @@ export declare class Params {
 
 @Component
 export struct OhosWebView {
-  @ObjectLin params: Params;
+  @ObjectLink params: Params;
   controller: web_webview.WebviewController = new web_webview.WebviewController()
   schemeHandler: web_webview.WebSchemeHandler = new web_webview.WebSchemeHandler();
   static readonly schemeArray = [
