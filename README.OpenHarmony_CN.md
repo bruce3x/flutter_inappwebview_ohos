@@ -48,6 +48,9 @@ flutter pub get
 
 1. Flutter: 3.27.5-ohos-0.0.1; SDK: 5.0.0(12); IDE: DevEco Studio: 5.1.0.828; ROM: 5.1.0.130 SP8;
 
+### 2.2 编译运行API要求
+> [!TIP]以下功能依赖特定版本的API，使用 `低于指定API版本的工程编译` 或 `低于指定API版本的ROM运行` 均可能导致部分功能受限。
+1. 引入[removeAllCache](https://developer.huawei.com/consumer/cn/doc/harmonyos-references/arkts-apis-webview-webviewcontroller#removeallcache18)，实现了clearAllCache接口清除所有缓存功能，此API需要在支持API18+的工程编译，并在支持API18+的ROM上运行，方可生效。
 
 ## 3. API
 
