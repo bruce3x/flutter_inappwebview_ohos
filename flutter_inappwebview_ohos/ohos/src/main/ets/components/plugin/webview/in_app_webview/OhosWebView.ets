@@ -16,16 +16,22 @@
 import web_webview from '@ohos.web.webview'
 import common from '@ohos.app.ability.common';
 import { Any } from '@ohos/flutter_ohos'
-import { Params } from '@ohos/flutter_ohos/src/main/ets/plugin/platform/PlatformView'
+import  PlatformView from '@ohos/flutter_ohos/src/main/ets/plugin/platform/PlatformView';
 import { FlutterWebView } from './FlutterWebView'
 import InAppWebView from './InAppWebView'
 import EventConstant from '../../EventConstant'
 import { JSON, List } from '@kit.ArkTS';
 import { commonEventManager, BusinessError } from '@kit.BasicServicesKit';
 
+@Observed
+export declare class Params {
+  direction: Direction
+  platformView: PlatformView
+}
+
 @Component
 export struct OhosWebView {
-  @Prop params: Params;
+  @ObjectLink params: Params;
   controller: web_webview.WebviewController = new web_webview.WebviewController()
   schemeHandler: web_webview.WebSchemeHandler = new web_webview.WebSchemeHandler();
   static readonly schemeArray = [
