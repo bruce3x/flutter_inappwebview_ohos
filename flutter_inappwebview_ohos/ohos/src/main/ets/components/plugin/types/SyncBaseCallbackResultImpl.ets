@@ -47,6 +47,17 @@ export default class SyncBaseCallbackResultImpl<T> extends BaseCallbackResultImp
     }
   }
 
+  waitResponseWithTimeout(timeoutMs: number): boolean {
+    let startTime = Date.now();
+    while (!this.responsed) {
+      if (Date.now() - startTime >= timeoutMs) {
+        return false;
+      }
+      napi.uvRunNowait();
+    }
+    return true;
+  }
+
   error(errorCode: string, errorMessage: string, errorDetails: Any) {
     this.responsed = true
   }
