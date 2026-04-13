@@ -1,9 +1,9 @@
 import { FlutterEngine, Log } from '@ohos/flutter_ohos';
+import InAppWebViewFlutterPlugin from 'flutter_inappwebview_ohos';
+import IntegrationTestPlugin from 'integration_test';
 import PathProviderPlugin from 'path_provider_ohos';
 import UrlLauncherPlugin from 'url_launcher_ohos';
 import PermissionHandlerPlugin from 'permission_handler_ohos';
-import IntegrationTestPlugin from 'integration_test';
-import InAppWebViewFlutterPlugin from 'flutter_inappwebview_ohos';
 
 /**
  * Generated file. Do not edit.
@@ -17,11 +17,11 @@ export class GeneratedPluginRegistrant {
 
   static registerWith(flutterEngine: FlutterEngine) {
     try {
+      flutterEngine.getPlugins()?.add(new InAppWebViewFlutterPlugin());
+      flutterEngine.getPlugins()?.add(new IntegrationTestPlugin());
       flutterEngine.getPlugins()?.add(new PathProviderPlugin());
       flutterEngine.getPlugins()?.add(new UrlLauncherPlugin());
       flutterEngine.getPlugins()?.add(new PermissionHandlerPlugin());
-      flutterEngine.getPlugins()?.add(new IntegrationTestPlugin());
-      flutterEngine.getPlugins()?.add(new InAppWebViewFlutterPlugin());
     } catch (e) {
       Log.e(
         TAG,

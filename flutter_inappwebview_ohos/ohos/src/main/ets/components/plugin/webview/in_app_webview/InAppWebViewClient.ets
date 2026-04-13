@@ -101,6 +101,18 @@ export default class InAppWebViewClient {
     this.inAppWebView = inAppWebView;
   }
 
+  dispose(): void {
+    this.inAppBrowserDelegate = null;
+    this.fullScreenExitHandler = null;
+    this.inAppWebView = null as Any;
+    this.plugin = null as Any;
+  }
+
+  /** ArkWeb may deliver events after dispose(); avoid touching released state. */
+  private isWebViewAlive(): boolean {
+    return this.inAppWebView != null;
+  }
+
   onAlert = (event: Any) => {
     Log.d(TAG, "onAlert=" + JSON.stringify(event))
     if (this.inAppWebView != null && this.inAppWebView.channelDelegate != null) {
@@ -147,6 +159,9 @@ export default class InAppWebViewClient {
   }
   onDownloadStart = (event: Any) => { //对应安卓setDownloadListener
     Log.d(TAG, "onDownloadStart=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppWebView.customSettings.useOnDownloadStart) {
       let downloadStartRequest = new DownloadStartRequest(
         event.url,
@@ -162,6 +177,9 @@ export default class InAppWebViewClient {
   }
   onErrorReceive = (event: Any) => {
     Log.d(TAG, "onErrorReceive=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let request: WebResourceRequest = event.request;
     let error: WebResourceError = event.error;
     if (request.isMainFrame()) {
@@ -188,6 +206,9 @@ export default class InAppWebViewClient {
   }
   onHttpErrorReceive = (event: Any) => {
     Log.d(TAG, "onHttpErrorReceive=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onReceivedHttpError(
         WebResourceRequestExt.fromWebResourceRequest(event.request),
@@ -196,6 +217,9 @@ export default class InAppWebViewClient {
   }
   onPageBegin = (event: Any) => {
     Log.d(TAG, "onPageBegin=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     this.inAppWebView.isLoading = true;
     this.inAppWebView.disposeWebMessageChannels();
     this.inAppWebView.userContentController.resetContentWorlds();
@@ -211,6 +235,9 @@ export default class InAppWebViewClient {
   }
   onPageEnd = (event: Any) => {
     Log.d(TAG, "onPageEnd=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     this.inAppWebView.isLoading = false;
     this.loadCustomJavaScriptOnPageFinished(this.inAppWebView);
     InAppWebViewClient.previousAuthRequestFailureCount = 0;
@@ -223,7 +250,9 @@ export default class InAppWebViewClient {
     web_webview.WebCookieManager.saveCookieAsync()
 
     let js = JavaScriptBridgeJS.PLATFORM_READY_JS_SOURCE;
-    this.inAppWebView.controller.runJavaScriptExt(js)
+    if (this.inAppWebView.controller != null) {
+      this.inAppWebView.controller.runJavaScriptExt(js)
+    }
 
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onLoadStop(event.url);
@@ -231,6 +260,9 @@ export default class InAppWebViewClient {
   }
   onProgressChange = (event: Any) => {
     Log.d(TAG, "onProgressChange=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppBrowserDelegate != null) {
       this.inAppBrowserDelegate.didChangeProgress(event.newProgress);
     }
@@ -244,6 +276,9 @@ export default class InAppWebViewClient {
   }
   onTitleReceive = (event: Any) => {
     Log.d(TAG, "onTitleReceive=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppBrowserDelegate != null) {
       this.inAppBrowserDelegate.didChangeTitle(event.title);
     }
@@ -253,6 +288,9 @@ export default class InAppWebViewClient {
   }
   onRefreshAccessedHistory = (event: Any) => {
     Log.d(TAG, "onRefreshAccessedHistory=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppBrowserDelegate != null) {
       this.inAppBrowserDelegate.didUpdateVisitedHistory(event.url);
     }
@@ -262,6 +300,9 @@ export default class InAppWebViewClient {
   }
   onRenderExited = (event: Any) => {
     Log.d(TAG, "onRenderExited=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppWebView.customSettings.useOnRenderProcessGone && this.inAppWebView.channelDelegate != null) {
       let didCrash = event.renderExitReason == RenderExitReason.ProcessCrashed;
       this.inAppWebView.channelDelegate.onRenderProcessGone(didCrash, event.renderExitReason);
@@ -270,6 +311,9 @@ export default class InAppWebViewClient {
   onShowFileSelector = (event: Any) => {
     Log.d(TAG, "onShowFileSelector=" + JSON.stringify(event))
     Log.d(TAG, "onShowFileSelector=" + JSON.stringify(event.fileSelector))
+    if (!this.isWebViewAlive()) {
+      return false;
+    }
     let acceptTypes: Array<string> = event.fileSelector.getAcceptType();
     let allowMultiple = event.fileSelector.getMode() == FileSelectorMode.FileOpenMultipleMode;
     let captureEnabled: boolean = event.fileSelector.isCapture();
@@ -302,6 +346,9 @@ export default class InAppWebViewClient {
   }
   onScaleChange = (event: Any) => {
     Log.d(TAG, "onScaleChange=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     this.inAppWebView.zoomScale = event.newScale / Util.getPixelDensity();
 
     if (this.inAppWebView.channelDelegate != null) {
@@ -309,6 +356,9 @@ export default class InAppWebViewClient {
     }
   }
   onInterceptRequest = (event: Any) => { //对应安卓shouldInterceptRequest
+    if (!this.isWebViewAlive()) {
+      return null;
+    }
     let request = WebResourceRequestExt.fromWebResourceRequest(event.request);
     Log.d(TAG, "onInterceptRequest=" + JSON.stringify(event))
     if (this.inAppWebView.webViewAssetLoaderExt != null && this.inAppWebView.webViewAssetLoaderExt.loader != null) {
@@ -463,6 +513,9 @@ export default class InAppWebViewClient {
   }
   onContextMenuShow = (event: Any) => {
     Log.d(TAG, "onContextMenuShow=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return true;
+    }
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onLongPressHitTestResult(event);
       return false;
@@ -475,6 +528,9 @@ export default class InAppWebViewClient {
   }
   onScroll = (event: Any) => {
     Log.d(TAG, "onScroll=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onScrollChanged(event.xOffset,
         event.yOffset);
@@ -496,6 +552,9 @@ export default class InAppWebViewClient {
     }
   }
   onFullScreenEnter = (event: Any) => {
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let context = this.inAppWebView.context as common.UIAbilityContext;
     let windowClass = context.windowStage.getMainWindowSync();
     let windowProperties = windowClass.getWindowProperties();
@@ -512,6 +571,9 @@ export default class InAppWebViewClient {
   }
   onFullScreenExit = () => {
     Log.d(TAG, "onFullScreenExit=")
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let context = this.inAppWebView.context as common.UIAbilityContext;
     let windowClass = context.windowStage.getMainWindowSync();
     windowClass.setWindowLayoutFullScreen(this.isOriginalLayoutFullScreen)
@@ -526,6 +588,9 @@ export default class InAppWebViewClient {
   }
   onWindowNew = (event: Any) => {
     Log.d(TAG, "onWindowNew=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let windowId = 0;
     if (this.plugin != null && this.plugin.inAppWebViewManager != null) {
       this.plugin.inAppWebViewManager.windowAutoincrementId++;
@@ -544,6 +609,9 @@ export default class InAppWebViewClient {
   }
   onWindowExit = () => {
     Log.d(TAG, "onWindowExit=")
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onCloseWindow();
     }
@@ -554,6 +622,9 @@ export default class InAppWebViewClient {
   }
   onDataResubmitted = (event: Any) => {
     Log.d(TAG, "onDataResubmitted=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let callback = new InnerFormResubmissionCallback(event.handler);
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onFormResubmission(this.inAppWebView!.controller!.getUrl(), callback);
@@ -563,6 +634,9 @@ export default class InAppWebViewClient {
   }
   onPageVisible = (event: Any) => {
     Log.d(TAG, "onPageVisible=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onPageCommitVisible(event.url);
     }
@@ -574,18 +648,29 @@ export default class InAppWebViewClient {
   }
   onTouchIconUrlReceived = (event: Any) => {
     Log.d(TAG, "onTouchIconUrlReceived=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onReceivedTouchIconUrl(event.url, event.precomposed);
     }
   }
   onFaviconReceived = async (event: Any) => {
     Log.d(TAG, "onFaviconReceived=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let options: image.PackingOption = {
       format: 'image/png',
       quality: 100
     };
     let packer = image.createImagePacker();
     let imageBuffer = await packer.packing(event.favicon, options);
+    if (!this.isWebViewAlive()) {
+      await event.favicon.release()
+      await packer.release()
+      return;
+    }
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onReceivedIcon(imageBuffer);
     }
@@ -607,6 +692,9 @@ export default class InAppWebViewClient {
   }
   onOverrideUrlLoading =  (request: WebResourceRequest) : boolean => {
     Log.d(TAG, "onOverrideUrlLoading=" + request.getRequestUrl())
+    if (!this.isWebViewAlive()) {
+      return false;
+    }
     if (this.inAppWebView.customSettings.useShouldOverrideUrlLoading) {
       let headers = new Map<string, string>()
       request.getRequestHeader().forEach(header => headers.set(header.headerKey, header.headerValue));
@@ -636,6 +724,9 @@ export default class InAppWebViewClient {
   }
   onRequestSelected = () => {
     Log.d(TAG, "onRequestSelected=")
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if(this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onRequestFocus();
     }
@@ -647,12 +738,15 @@ export default class InAppWebViewClient {
   onOverScroll = (event: Any) => {
     // TODO 没有clampedX clampedY？
     Log.d(TAG, "onOverScroll=" + JSON.stringify(event))
-    if (this.inAppWebView.channelDelegate != null) {
-      this.inAppWebView.canScrollHorizontally({
+    if (this.inAppWebView != null && this.inAppWebView.channelDelegate != null) {
+      const webView = this.inAppWebView;
+      webView.canScrollHorizontally({
         onReceiveValue(canScroll: boolean | null): void {
           let overScrolledHorizontally: boolean = canScroll!;
-          let overScrolledVertically: boolean = this.inAppWebView.canScrollVertically();
-          this.inAppWebView.channelDelegate.onOverScrolled(event.xOffset, event.yOffset, overScrolledHorizontally, overScrolledVertically);
+          let overScrolledVertically: boolean = webView.canScrollVertically();
+          if (webView.channelDelegate != null) {
+            webView.channelDelegate.onOverScrolled(event.xOffset, event.yOffset, overScrolledHorizontally, overScrolledVertically);
+          }
         }
       });
     }
@@ -663,6 +757,9 @@ export default class InAppWebViewClient {
   }
   onSafeBrowsingCheckResult = (threatType: ThreatType) => {
     Log.d(TAG, "onSafeBrowsingCheckResult=")
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let resultCallback = new InnerSafeBrowsingHitCallback();
     if (this.inAppWebView.channelDelegate != null) {
       let url = this.inAppWebView!.controller!.getUrl();
@@ -680,6 +777,9 @@ export default class InAppWebViewClient {
     // TODO
   }
   onRenderProcessNotResponding = (data: RenderProcessNotRespondingData) => {
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let callback = new InnerRenderProcessUnresponsiveCallback(this.inAppWebView)
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onRenderProcessUnresponsive(this.inAppWebView.getUrl(), callback);
@@ -688,6 +788,9 @@ export default class InAppWebViewClient {
     }
   }
   onRenderProcessResponding = () => {
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let callback = new InnerRenderProcessResponsiveCallback(this.inAppWebView)
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onRenderProcessResponsive(this.inAppWebView.getUrl(), callback);
@@ -902,13 +1005,27 @@ export default class InAppWebViewClient {
     }
   }
 
-  private loadCustomJavaScriptOnPageStarted(webView: InAppWebView) {
-    let source = webView.userContentController.generateWrappedCodeForDocumentStart();
+  private loadCustomJavaScriptOnPageStarted(webView: InAppWebView | null) {
+    if (webView == null || webView.controller == null) {
+      return;
+    }
+    const uc = webView.userContentController;
+    if (uc == null) {
+      return;
+    }
+    let source = uc.generateWrappedCodeForDocumentStart();
     webView.controller.runJavaScriptExt(source)
   }
 
-  private loadCustomJavaScriptOnPageFinished(webView: InAppWebView) {
-    let source = webView.userContentController.generateWrappedCodeForDocumentEnd();
+  private loadCustomJavaScriptOnPageFinished(webView: InAppWebView | null) {
+    if (webView == null || webView.controller == null) {
+      return;
+    }
+    const uc = webView.userContentController;
+    if (uc == null) {
+      return;
+    }
+    let source = uc.generateWrappedCodeForDocumentEnd();
     webView.controller.runJavaScriptExt(source)
   }
 

@@ -140,11 +140,8 @@ export class FlutterWebView extends PlatformWebView {
     if (this.keepAliveId == null && this.webView != null) {
       this.webView.dispose();
       this.webView = null;
-
-      if (this.pullToRefreshLayout != null) {
-        this.pullToRefreshLayout.dispose();
-        this.pullToRefreshLayout = null;
-      }
+      // PullToRefreshLayout is disposed inside InAppWebView.dispose(); only drop our reference here.
+      this.pullToRefreshLayout = null;
     }
   }
 

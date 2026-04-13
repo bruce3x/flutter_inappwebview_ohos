@@ -1086,6 +1086,11 @@ export default class WebViewChannelDelegate extends ChannelDelegateImpl {
     obj.set("url", url);
     channel.invokeMethod("onRenderProcessResponsive", obj, callback);
   }
+
+  dispose(): void {
+    super.dispose();
+    this.webView = null as Any;
+  }
 }
 
 export class JsAlertCallback extends BaseCallbackResultImpl<JsAlertResponse> {
