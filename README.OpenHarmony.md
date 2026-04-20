@@ -48,6 +48,9 @@ This document is verified based on the following versions:
 
 1. Flutter: 3.27.5-ohos-0.0.1; SDK: 5.0.0(12); IDE: DevEco Studio: 5.1.0.828; ROM: 5.1.0.130 SP8;
 
+### 2.2. API requirements
+> [!TIP]The following features depend on specific API versions. Compiling the project with an API version lower than specified or running the ROM with an API version lower than specified may result in limited functionality.
+1. Introduce [removeAllCache](https://developer.huawei.com/consumer/cn/doc/harmonyos-references/arkts-apis-webview-webviewcontroller#removeallcache18) to achieve the clearAllCache functionality. This API requires compilation in a project that supports API18+ and must run on a ROM that supports API18+ to take effect.
 
 ## 3. API
 
