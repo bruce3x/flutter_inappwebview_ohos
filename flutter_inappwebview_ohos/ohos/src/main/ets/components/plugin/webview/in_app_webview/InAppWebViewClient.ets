@@ -49,7 +49,9 @@ import {
   ShouldOverrideUrlLoadingCallback,
   SafeBrowsingHitCallback,
   RenderProcessUnresponsiveCallback,
-  RenderProcessResponsiveCallback
+  RenderProcessResponsiveCallback,
+  ShouldInterceptRequestAsyncCallback,
+  HybridShouldInterceptRequestCallback
 } from '../WebViewChannelDelegate';
 import JsAlertResponse from '../../types/JsAlertResponse';
 import JsConfirmResponse from '../../types/JsConfirmResponse';
@@ -75,6 +77,7 @@ import SafeBrowsingResponse from '../../types/SafeBrowsingResponse';
 import { cert } from '@kit.DeviceCertificateKit'
 import { ArrayList, List, util  } from '@kit.ArkTS';
 import { common, Permissions,bundleManager,abilityAccessCtrl } from '@kit.AbilityKit';
+import http from '@ohos.net.http';
 
 const TAG = "InAppWebViewClient";
 
@@ -106,11 +109,107 @@ export default class InAppWebViewClient {
     this.fullScreenExitHandler = null;
     this.inAppWebView = null as Any;
     this.plugin = null as Any;
+	this.fullScreenExitHandler = null;
   }
 
-  /** ArkWeb may deliver events after dispose(); avoid touching released state. */
+  /**
+   * 当 Dart 在 shouldInterceptRequest 中返回空值时，通过 HTTP 获取原始资源。
+   * 之所以需要这样做，是因为我们已经向 Web 组件返回了一个延期的 WebResourceResponse，
+   * 所以我们不能再回退到让 Web 组件去执行默认的网络加载了。
+  */
+  private fetchOriginalResource(request: WebResourceRequestExt, webResourceResponse: WebResourceResponse): void {
+    try {
+      let httpRequest = http.createHttp();
+      let headerObj: Record<string, string> = {};
+      request.getHeaders().forEach((value: string, key: string) => {
+        headerObj[key] = value;
+      });
+
+      let methodMap: Map<string, http.RequestMethod> = new Map([
+        ['GET', http.RequestMethod.GET],
+        ['POST', http.RequestMethod.POST],
+        ['PUT', http.RequestMethod.PUT],
+        ['DELETE', http.RequestMethod.DELETE],
+        ['HEAD', http.RequestMethod.HEAD],
+        ['OPTIONS', http.RequestMethod.OPTIONS],
+      ]);
+	  
+      let httpMethod = methodMap.get(request.getMethod().toUpperCase()) || http.RequestMethod.GET;
+
+      httpRequest.request(request.getUrl(), {
+        method: httpMethod,
+        header: headerObj,
+        expectDataType: http.HttpDataType.ARRAY_BUFFER,
+        connectTimeout: 30000,
+        readTimeout: 30000,
+      }).then((resp: http.HttpResponse) => {
+        try {
+          if (resp.result != null) {
+            if (resp.result instanceof ArrayBuffer) {
+              let data = new Uint8Array(resp.result);
+              // 对于基于文本的响应，解码为字符串；对于二进制，使用 base64
+              let contentType = '';
+              if (resp.header) {
+                let headers = resp.header as Record<string, string>;
+                contentType = (headers['content-type'] || headers['Content-Type'] || '').toLowerCase();
+              }
+              if (contentType.includes('text/') || contentType.includes('json') ||
+                  contentType.includes('javascript') || contentType.includes('xml') ||
+                  contentType.includes('css') || contentType.includes('html')) {
+                let str = util.TextDecoder.create().decodeToString(data);
+                webResourceResponse.setResponseData(str);
+              } else {
+                // 对于二进制数据，直接传递 ArrayBuffer
+                webResourceResponse.setResponseData(resp.result);
+              }
+            } else if (typeof resp.result === 'string') {
+              webResourceResponse.setResponseData(resp.result);
+            }
+          }
+          webResourceResponse.setResponseCode(resp.responseCode);
+          if (resp.header) {
+            let headers = resp.header as Record<string, string>;
+            let contentType = headers['content-type'] || headers['Content-Type'];
+            if (contentType) {
+              webResourceResponse.setResponseMimeType(contentType.split(';')[0].trim());
+            }
+			
+            let contentEncoding = headers['content-encoding'] || headers['Content-Encoding'];
+            if (contentEncoding) {
+              webResourceResponse.setResponseEncoding(contentEncoding);
+            }
+			
+            // 传递所有响应头以保留 CORS、缓存等。
+            let headerArray: Array<Header> = [];
+            for (let key of Object.keys(headers)) {
+              headerArray.push({ headerKey: key, headerValue: headers[key] });
+            }
+            if (headerArray.length > 0) {
+              webResourceResponse.setResponseHeader(headerArray);
+            }
+          }
+        } catch (e) {
+          Log.e(TAG, "Error setting fetched response: " + e);
+        }
+        webResourceResponse.setResponseIsReady(true);
+        httpRequest.destroy();
+      }).catch((err: Error) => {
+        Log.e(TAG, "Error fetching original resource: " + (err ? err.message : 'unknown'));
+        webResourceResponse.setResponseCode(502);
+        webResourceResponse.setResponseData('');
+        webResourceResponse.setResponseIsReady(true);
+        httpRequest.destroy();
+      });
+    } catch (e) {
+      Log.e(TAG, "Error creating HTTP request for fallback: " + e);
+      webResourceResponse.setResponseCode(502);
+      webResourceResponse.setResponseData('');
+      webResourceResponse.setResponseIsReady(true);
+    }
+  }
+
   private isWebViewAlive(): boolean {
-    return this.inAppWebView != null;
+	return this.inAppWebView != null;
   }
 
   onAlert = (event: Any) => {
@@ -375,34 +474,52 @@ export default class InAppWebViewClient {
     if (this.inAppWebView.customSettings.useShouldInterceptRequest) {
       if (this.inAppWebView.channelDelegate != null) {
         try {
-          let response = this.inAppWebView.channelDelegate.shouldInterceptRequest(request);
-          if (response != null) {
-            let webResourceResponse = new WebResourceResponse();
-            if(response.getData()){
-              const uint8 = new Uint8Array(response.getData());
-              let data = util.TextDecoder.create().decodeToString(uint8);
-              webResourceResponse.setResponseData(data)
+          let webResourceResponse = new WebResourceResponse();
+          let onNullResponse = () => {
+            this.fetchOriginalResource(request, webResourceResponse);
+          };
+          let callback = new HybridShouldInterceptRequestCallback(webResourceResponse, onNullResponse);
+          this.inAppWebView.channelDelegate.shouldInterceptRequestAsync(request, callback);
+
+          // Try a short synchronous wait. The platform channel round-trip is typically <10ms,
+          // so most Dart callbacks (especially those returning null) will respond within this window.
+          // If Dart responds in time, we can return null to let WebView use its own network stack and cache.
+          // If it times out, fall back to async deferred mode to avoid AppFreeze.
+          let responded = callback.waitResponseWithTimeout(50);
+
+          if (responded) {
+            if (callback.result != null) {
+              let result = callback.result!;
+              if (result.getData()) {
+                const uint8 = new Uint8Array(result.getData());
+                let data = util.TextDecoder.create().decodeToString(uint8);
+                webResourceResponse.setResponseData(data);
+              }
+              if (result.getContentType()) {
+                webResourceResponse.setResponseMimeType(result.getContentType());
+              }
+              if (result.getContentEncoding()) {
+                webResourceResponse.setResponseEncoding(result.getContentEncoding());
+              }
+              if (result.getStatusCode()) {
+                webResourceResponse.setResponseCode(result.getStatusCode());
+              }
+              if (result.getReasonPhrase()) {
+                webResourceResponse.setReasonMessage(result.getReasonPhrase());
+              }
+              if (result.getHeaders()) {
+                webResourceResponse.setResponseHeader(result.getHeaderArray());
+              }
+              webResourceResponse.setResponseIsReady(true);
+              return webResourceResponse;
+            } else {
+              return null;
             }
-            if(response.getContentType()){
-              webResourceResponse.setResponseMimeType(response.getContentType())
-            }
-            if(response.getContentEncoding()){
-              webResourceResponse.setResponseEncoding(response.getContentEncoding())
-            }
-            if(response.getStatusCode()){
-              webResourceResponse.setResponseCode(response.getStatusCode())
-            }
-            if(response.getReasonPhrase()){
-              webResourceResponse.setReasonMessage(response.getReasonPhrase())
-            }
-            if(response.getHeaders()){
-              webResourceResponse.setResponseHeader(response.getHeaderArray())
-            }
-            webResourceResponse.setResponseIsReady(true)
-            return webResourceResponse
+          } else {
+            callback.switchToAsyncMode();
+            webResourceResponse.setResponseIsReady(false);
+            return webResourceResponse;
           }
-          Log.i(TAG, 'return null ');
-          return null;
         } catch (e) {
           Log.e(TAG, "", e);
         }
