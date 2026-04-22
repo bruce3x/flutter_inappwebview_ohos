@@ -408,9 +408,14 @@ export default class UserContentController implements Disposable {
   public dispose(): void {
     if (this.contentWorldsCreatorScript != null) {
       this.allStartScriptItem.remove(this.contentWorldsCreatorScript)
+      this.contentWorldsCreatorScript = null;
     }
     this.removeAllUserOnlyScripts();
     this.removeAllPluginScripts();
+    this.scriptHandlerMap.clear();
+    this.allStartScriptItem.clear();
+    this.contentWorlds.clear();
+    this.contentWorlds.add(ContentWorld.PAGE);
     this.inAppWebView = null;
   }
 
@@ -427,7 +432,10 @@ export default class UserContentController implements Disposable {
   }
 
   private onDocumentStartChanged(){
-    let context = this.inAppWebView!.context as common.UIAbilityContext;
+    if (this.inAppWebView == null) {
+      return;
+    }
+    let context = this.inAppWebView.context as common.UIAbilityContext;
     context.eventHub.emit(EventConstant.EVENT_UPDATE_STARTSCRIPTS, this.allStartScriptItem.convertToArray())
   }
 }

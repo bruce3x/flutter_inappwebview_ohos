@@ -79,6 +79,6 @@ export default class PullToRefreshLayout implements Disposable {
       this.channelDelegate.dispose();
       this.channelDelegate = null;
     }
-    // removeAllViews();
+    this.webView = null;
   }
 }

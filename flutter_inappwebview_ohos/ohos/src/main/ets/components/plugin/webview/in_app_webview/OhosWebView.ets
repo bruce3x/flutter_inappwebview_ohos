@@ -59,22 +59,25 @@ export struct OhosWebView {
   lastExecTime = 0;
   private subscriber: commonEventManager.CommonEventSubscriber | null = null;
 
+  /** Same references for on/off so listeners are removed and other WebViews' handlers stay registered. */
+  private onEventHubPullRefreshing = (refreshing: boolean): void => {
+    this.isRefreshing = refreshing;
+  }
+  private onEventHubUpdateStartScripts = (scripts: Array<ScriptItem>): void => {
+    this.startScripts = scripts;
+  }
+  private onEventHubUpdateCacheEnable = (enable: boolean): void => {
+    this.cacheEnabled = enable;
+  }
+
   aboutToAppear(): void {
     this.isEnableRefresh = this.inAppWebView!.getPullToRefreshLayout().settings.enabled;
     this.cacheEnabled = this.inAppWebView!.customSettings.cacheEnabled;
     this.startScripts = this.inAppWebView!.userContentController.getStartScripts()
     let context = getContext() as common.UIAbilityContext;
-    context.eventHub.on(EventConstant.EVENT_PULL_SETREFRESHING, (refreshing : boolean) => {
-      this.isRefreshing = refreshing;
-    });
-
-    context.eventHub.on(EventConstant.EVENT_UPDATE_STARTSCRIPTS, (scripts : Array<ScriptItem>) => {
-      this.startScripts = scripts;
-    });
-
-    context.eventHub.on(EventConstant.EVENT_UPDATE_CACHEENABLE, (enable : boolean) => {
-      this.cacheEnabled = enable;
-    });
+    context.eventHub.on(EventConstant.EVENT_PULL_SETREFRESHING, this.onEventHubPullRefreshing);
+    context.eventHub.on(EventConstant.EVENT_UPDATE_STARTSCRIPTS, this.onEventHubUpdateStartScripts);
+    context.eventHub.on(EventConstant.EVENT_UPDATE_CACHEENABLE, this.onEventHubUpdateCacheEnable);
 
     commonEventManager.createSubscriber(
       { events: ["usual.event.CLICK_STATUSBAR"] }, (err, subscriber) => {
@@ -101,9 +104,23 @@ export struct OhosWebView {
   }
   aboutToDisappear(): void {
     let context = getContext() as common.UIAbilityContext;
-    context.eventHub.off(EventConstant.EVENT_PULL_SETREFRESHING);
-    context.eventHub.off(EventConstant.EVENT_UPDATE_STARTSCRIPTS);
+    context.eventHub.off(EventConstant.EVENT_PULL_SETREFRESHING, this.onEventHubPullRefreshing);
+    context.eventHub.off(EventConstant.EVENT_UPDATE_STARTSCRIPTS, this.onEventHubUpdateStartScripts);
+    context.eventHub.off(EventConstant.EVENT_UPDATE_CACHEENABLE, this.onEventHubUpdateCacheEnable);
     commonEventManager.unsubscribe(this.subscriber);
+    this.subscriber = null;
+
+    // Clear scheme handlers to break reference cycle (schemeHandler closure → OhosWebView → controller)
+    try {
+      this.controller.clearWebSchemeHandler();
+    } catch (e) {
+      console.error(`clearWebSchemeHandler error Code：${(e as BusinessError).code} ; msg：${(e as BusinessError).message}`);
+    }
+
+    this.startScripts = [];
+    this.inAppWebView = null;
+    this.controller = null as Any;
+    this.schemeHandler = null as Any;
   }
 
   build() {
@@ -116,7 +133,9 @@ export struct OhosWebView {
           console.info('Refresh onStatueChange state is ' + refreshStatus)
         })
         .onRefreshing(() => {
-          this.inAppWebView!.getPullToRefreshLayout().onRefresh()
+          if (this.inAppWebView != null) {
+            this.inAppWebView.getPullToRefreshLayout().onRefresh()
+          }
         })
       } else {
         this.buildWeb()
@@ -133,15 +152,17 @@ export struct OhosWebView {
       })
       .keyboardAvoidMode(WebKeyboardAvoidMode.RESIZE_VISUAL)
       .onControllerAttached(()=>{
+        if (this.inAppWebView == null) return;
         this.setPathAllowingUniversalAccess()
-        this.inAppWebView!.onControllerAttached()
+        this.inAppWebView.onControllerAttached()
         this.setWebSchemeHandler();
       })
       .onAlert(this.inAppWebView!.inAppWebViewClient?.onAlert)
       .onBeforeUnload(this.inAppWebView!.inAppWebViewClient?.onBeforeUnload)
       .onConfirm(this.inAppWebView!.inAppWebViewClient?.onConfirm)
       .onPrompt((event) => {
-        return this.inAppWebView!.inAppWebViewClient?.onPrompt(event, this)
+        if (this.inAppWebView == null || this.inAppWebView.inAppWebViewClient == null) return false;
+        return this.inAppWebView.inAppWebViewClient.onPrompt(event, this)
       })
       .onConsole(this.inAppWebView!.inAppWebViewClient?.onConsole)
       .onDownloadStart(this.inAppWebView!.inAppWebViewClient?.onDownloadStart)
@@ -157,7 +178,8 @@ export struct OhosWebView {
       .onResourceLoad(this.inAppWebView!.inAppWebViewClient?.onResourceLoad)
       .onScaleChange(this.inAppWebView!.inAppWebViewClient?.onScaleChange)
       .onInterceptRequest((event) => {
-        return this.inAppWebView!.inAppWebViewClient?.onInterceptRequest(event)
+        if (this.inAppWebView == null || this.inAppWebView.inAppWebViewClient == null) return null;
+        return this.inAppWebView.inAppWebViewClient.onInterceptRequest(event)
       })
       .onHttpAuthRequest(this.inAppWebView!.inAppWebViewClient?.onHttpAuthRequest)
       .onSslErrorEventReceive(this.inAppWebView!.inAppWebViewClient?.onSslErrorEventReceive)
