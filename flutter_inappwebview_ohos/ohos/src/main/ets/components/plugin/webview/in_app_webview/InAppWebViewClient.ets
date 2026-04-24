@@ -479,12 +479,15 @@ export default class InAppWebViewClient {
             this.fetchOriginalResource(request, webResourceResponse);
           };
           let callback = new HybridShouldInterceptRequestCallback(webResourceResponse, onNullResponse);
-          this.inAppWebView.channelDelegate.shouldInterceptRequestAsync(request, callback);
+          // 子资源 (isForMainFrame false)：不短等，先 switchToAsyncMode 再 invoke，避免和 Dart 快回在同步 success 上打架。
+          if (!request.getForMainFrame()) {
+            callback.switchToAsyncMode();
+            webResourceResponse.setResponseIsReady(false);
+            this.inAppWebView.channelDelegate.shouldInterceptRequestAsync(request, callback);
+            return webResourceResponse;
+          }
 
-          // Try a short synchronous wait. The platform channel round-trip is typically <10ms,
-          // so most Dart callbacks (especially those returning null) will respond within this window.
-          // If Dart responds in time, we can return null to let WebView use its own network stack and cache.
-          // If it times out, fall back to async deferred mode to avoid AppFreeze.
+          this.inAppWebView.channelDelegate.shouldInterceptRequestAsync(request, callback);
           let responded = callback.waitResponseWithTimeout(50);
 
           if (responded) {

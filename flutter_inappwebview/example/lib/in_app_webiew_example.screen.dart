@@ -188,6 +188,11 @@ class _InAppWebViewExampleScreenState extends State<InAppWebViewExampleScreen> {
                       urlController.text = this.url;
                     });
                   },
+                  shouldInterceptRequest: (controller, request) async {
+                    print("shouldInterceptRequest: ${request.url}");
+                    await Future.delayed(Duration(seconds: 2));
+                    return null;
+                  },
                   onConsoleMessage: (controller, consoleMessage) {
                     print(consoleMessage);
                   },
