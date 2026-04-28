@@ -40,7 +40,6 @@ import { MethodResult } from '@ohos/flutter_ohos/src/main/ets/plugin/common/Meth
 import InAppWebViewClient from './InAppWebViewClient';
 import PluginScript from '../../types/PluginScript';
 import PromisePolyfillJS from '../../plugin_scripts_js/PromisePolyfillJS';
-import ConsoleLogJS from '../../plugin_scripts_js/ConsoleLogJS';
 import PrintJS from '../../plugin_scripts_js/PrintJS';
 import OnWindowBlurEventJS from '../../plugin_scripts_js/OnWindowBlurEventJS';
 import OnWindowFocusEventJS from '../../plugin_scripts_js/OnWindowFocusEventJS';
@@ -198,7 +197,6 @@ export default class InAppWebView implements InAppWebViewInterface {
   prepareAndAddUserScripts(): void {
     this.userContentController.addPluginScript(PromisePolyfillJS.PROMISE_POLYFILL_JS_PLUGIN_SCRIPT);
     this.userContentController.addPluginScript(JavaScriptBridgeJS.JAVASCRIPT_BRIDGE_JS_PLUGIN_SCRIPT);
-    this.userContentController.addPluginScript(ConsoleLogJS.CONSOLE_LOG_JS_PLUGIN_SCRIPT);
     this.userContentController.addPluginScript(PrintJS.PRINT_JS_PLUGIN_SCRIPT);
     this.userContentController.addPluginScript(OnWindowBlurEventJS.ON_WINDOW_BLUR_EVENT_JS_PLUGIN_SCRIPT);
     this.userContentController.addPluginScript(OnWindowFocusEventJS.ON_WINDOW_FOCUS_EVENT_JS_PLUGIN_SCRIPT);
