@@ -72,5 +72,6 @@ export class FindInteractionController implements Disposable {
       this.channelDelegate.dispose();
       this.channelDelegate = null;
     }
+    this.webView = null;
   }
 }

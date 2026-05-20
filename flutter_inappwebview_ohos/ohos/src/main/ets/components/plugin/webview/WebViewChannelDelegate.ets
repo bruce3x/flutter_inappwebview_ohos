@@ -23,7 +23,7 @@ import URLRequest from '../types/URLRequest';
 import { WebViewChannelDelegateMethods } from './WebViewChannelDelegateMethods';
 import InAppWebView from './in_app_webview/InAppWebView';
 import InAppBrowserSettings from '../in_app_browser/InAppBrowserSettings';
-import { HashMap, List } from '@kit.ArkTS';
+import { HashMap, List, util } from '@kit.ArkTS';
 import InAppWebViewSettings from './in_app_webview/InAppWebViewSettings';
 import PrintJobSettings from '../print_job/PrintJobSettings';
 import HitTestResult from '../types/HitTestResult';
@@ -975,6 +975,15 @@ export default class WebViewChannelDelegate extends ChannelDelegateImpl {
     return callback.result;
   }
 
+  shouldInterceptRequestAsync(request: WebResourceRequestExt, callback: BaseCallbackResultImpl<WebResourceResponseExt>) {
+    let channel = this.getChannel();
+    if (channel == null) {
+      callback.defaultBehaviour(null);
+      return;
+    }
+    channel.invokeMethod("shouldInterceptRequest", request.toMap(), callback);
+  }
+
   async onLoadResourceWithCustomScheme(request: WebResourceRequestExt) {
     let channel = this.getChannel();
     if (channel == null) return null;
@@ -1086,6 +1095,11 @@ export default class WebViewChannelDelegate extends ChannelDelegateImpl {
     obj.set("url", url);
     channel.invokeMethod("onRenderProcessResponsive", obj, callback);
   }
+
+  dispose(): void {
+    super.dispose();
+    this.webView = null as Any;
+  }
 }
 
 export class JsAlertCallback extends BaseCallbackResultImpl<JsAlertResponse> {
@@ -1139,6 +1153,182 @@ export class ReceivedHttpAuthRequestCallback extends BaseCallbackResultImpl<Http
 class ShouldInterceptRequestCallback extends BaseCallbackResultImpl<WebResourceResponseExt> {
   public decodeResult(obj: Any): WebResourceResponseExt | null {
     return WebResourceResponseExt.fromMap(obj);
+  }
+}
+
+export class ShouldInterceptRequestAsyncCallback extends BaseCallbackResultImpl<WebResourceResponseExt> {
+  private webResourceResponse: WebResourceResponse;
+  private onNullResponse: (() => void) | null;
+  private TAG: string = "ShouldInterceptRequestAsyncCallback";
+
+  constructor(webResourceResponse: WebResourceResponse, onNullResponse: (() => void) | null = null) {
+    super();
+    this.webResourceResponse = webResourceResponse;
+    this.onNullResponse = onNullResponse;
+  }
+
+  public decodeResult(obj: Any): WebResourceResponseExt | null {
+    return WebResourceResponseExt.fromMap(obj);
+  }
+
+  public success(obj: Any): void {
+    let result = this.decodeResult(obj);
+    if (result != null) {
+      try {
+        if (result.getData()) {
+          const uint8 = new Uint8Array(result.getData());
+          let data = util.TextDecoder.create().decodeToString(uint8);
+          this.webResourceResponse.setResponseData(data);
+        }
+        if (result.getContentType()) {
+          this.webResourceResponse.setResponseMimeType(result.getContentType());
+        }
+        if (result.getContentEncoding()) {
+          this.webResourceResponse.setResponseEncoding(result.getContentEncoding());
+        }
+        if (result.getStatusCode()) {
+          this.webResourceResponse.setResponseCode(result.getStatusCode());
+        }
+        if (result.getReasonPhrase()) {
+          this.webResourceResponse.setReasonMessage(result.getReasonPhrase());
+        }
+        if (result.getHeaders()) {
+          this.webResourceResponse.setResponseHeader(result.getHeaderArray());
+        }
+      } catch (e) {
+        Log.e(this.TAG, "Error setting response data: " + e);
+      }
+      this.webResourceResponse.setResponseIsReady(true);
+    } else {
+      // Dart 返回了空值 —— 不要进行拦截。
+      // 将请求委托给空响应处理器去获取原始资源，
+      // 因为我们已经向 Web 组件返回了一个延期的 WebResourceResponse
+      if (this.onNullResponse != null) {
+        this.onNullResponse!();
+      } else {
+        this.webResourceResponse.setResponseIsReady(false);
+      }
+    }
+  }
+
+  public error(errorCode: string, errorMessage: string, errorDetails: Any): void {
+    Log.e(this.TAG, "shouldInterceptRequest error: " + errorCode + " " + errorMessage);
+    if (this.onNullResponse != null) {
+      this.onNullResponse!();
+    } else {
+      this.webResourceResponse.setResponseIsReady(false);
+    }
+  }
+
+  public notImplemented(): void {
+    if (this.onNullResponse != null) {
+      this.onNullResponse!();
+    } else {
+      this.webResourceResponse.setResponseIsReady(false);
+    }
+  }
+
+  public defaultBehaviour(result: WebResourceResponseExt | null): void {
+    if (this.onNullResponse != null) {
+      this.onNullResponse!();
+    } else {
+      this.webResourceResponse.setResponseIsReady(false);
+    }
+  }
+}
+
+export class HybridShouldInterceptRequestCallback extends SyncBaseCallbackResultImpl<WebResourceResponseExt> {
+  private webResourceResponse: WebResourceResponse;
+  private onNullResponse: (() => void) | null;
+  private isAsyncMode: boolean = false;
+  private TAG: string = "HybridShouldInterceptRequestCallback";
+
+  constructor(webResourceResponse: WebResourceResponse, onNullResponse: (() => void) | null = null) {
+    super();
+    this.webResourceResponse = webResourceResponse;
+    this.onNullResponse = onNullResponse;
+  }
+
+  switchToAsyncMode(): void {
+    this.isAsyncMode = true;
+  }
+
+  public decodeResult(obj: Any): WebResourceResponseExt | null {
+    return WebResourceResponseExt.fromMap(obj);
+  }
+
+  private handleNullResponse(): void {
+    if (this.onNullResponse != null) {
+      this.onNullResponse!();
+    } else {
+      this.webResourceResponse.setResponseIsReady(false);
+    }
+  }
+
+  private fillResponse(result: WebResourceResponseExt): void {
+    try {
+      if (result.getData()) {
+        const uint8 = new Uint8Array(result.getData());
+        let data = util.TextDecoder.create().decodeToString(uint8);
+        this.webResourceResponse.setResponseData(data);
+      }
+      if (result.getContentType()) {
+        this.webResourceResponse.setResponseMimeType(result.getContentType());
+      }
+      if (result.getContentEncoding()) {
+        this.webResourceResponse.setResponseEncoding(result.getContentEncoding());
+      }
+      if (result.getStatusCode()) {
+        this.webResourceResponse.setResponseCode(result.getStatusCode());
+      }
+      if (result.getReasonPhrase()) {
+        this.webResourceResponse.setReasonMessage(result.getReasonPhrase());
+      }
+      if (result.getHeaders()) {
+        this.webResourceResponse.setResponseHeader(result.getHeaderArray());
+      }
+    } catch (e) {
+      Log.e(this.TAG, "Error setting response data: " + e);
+    }
+    this.webResourceResponse.setResponseIsReady(true);
+  }
+
+  public success(obj: Any): void {
+    if (!this.isAsyncMode) {
+      super.success(obj);
+      return;
+    }
+    let result = this.decodeResult(obj);
+    if (result != null) {
+      this.fillResponse(result);
+    } else {
+      this.handleNullResponse();
+    }
+  }
+
+  public error(errorCode: string, errorMessage: string, errorDetails: Any): void {
+    if (!this.isAsyncMode) {
+      super.error(errorCode, errorMessage, errorDetails);
+      return;
+    }
+    Log.e(this.TAG, "shouldInterceptRequest error: " + errorCode + " " + errorMessage);
+    this.handleNullResponse();
+  }
+
+  public notImplemented(): void {
+    if (!this.isAsyncMode) {
+      super.notImplemented();
+      return;
+    }
+    this.handleNullResponse();
+  }
+
+  public defaultBehaviour(result: WebResourceResponseExt | null): void {
+    if (!this.isAsyncMode) {
+      super.defaultBehaviour(result);
+      return;
+    }
+    this.handleNullResponse();
   }
 }
 

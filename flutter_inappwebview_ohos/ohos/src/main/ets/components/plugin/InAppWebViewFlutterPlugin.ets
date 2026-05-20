@@ -90,5 +90,10 @@ export default class InAppWebViewFlutterPlugin implements FlutterPlugin, Ability
       this.myCookieManager.dispose();
       this.myCookieManager = null;
     }
+    this.headlessInAppWebViewManager = null;
+    this.flutterWebViewFactory = null;
+    this.messenger = null;
+    this.flutterAssets = null;
+    this.applicationContext = null;
   }
 }

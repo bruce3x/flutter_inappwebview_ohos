@@ -40,7 +40,6 @@ import { MethodResult } from '@ohos/flutter_ohos/src/main/ets/plugin/common/Meth
 import InAppWebViewClient from './InAppWebViewClient';
 import PluginScript from '../../types/PluginScript';
 import PromisePolyfillJS from '../../plugin_scripts_js/PromisePolyfillJS';
-import ConsoleLogJS from '../../plugin_scripts_js/ConsoleLogJS';
 import PrintJS from '../../plugin_scripts_js/PrintJS';
 import OnWindowBlurEventJS from '../../plugin_scripts_js/OnWindowBlurEventJS';
 import OnWindowFocusEventJS from '../../plugin_scripts_js/OnWindowFocusEventJS';
@@ -198,7 +197,6 @@ export default class InAppWebView implements InAppWebViewInterface {
   prepareAndAddUserScripts(): void {
     this.userContentController.addPluginScript(PromisePolyfillJS.PROMISE_POLYFILL_JS_PLUGIN_SCRIPT);
     this.userContentController.addPluginScript(JavaScriptBridgeJS.JAVASCRIPT_BRIDGE_JS_PLUGIN_SCRIPT);
-    this.userContentController.addPluginScript(ConsoleLogJS.CONSOLE_LOG_JS_PLUGIN_SCRIPT);
     this.userContentController.addPluginScript(PrintJS.PRINT_JS_PLUGIN_SCRIPT);
     this.userContentController.addPluginScript(OnWindowBlurEventJS.ON_WINDOW_BLUR_EVENT_JS_PLUGIN_SCRIPT);
     this.userContentController.addPluginScript(OnWindowFocusEventJS.ON_WINDOW_FOCUS_EVENT_JS_PLUGIN_SCRIPT);
@@ -698,30 +696,64 @@ export default class InAppWebView implements InAppWebViewInterface {
   }
 
   dispose() {
+    if (this.channelDelegate != null) {
+      this.channelDelegate.dispose();
+      this.channelDelegate = null;
+    }
+
+    if(this.controller){
+      try {
+        this.controller.stop();
+      } catch (e) {
+        Log.e(TAG, "dispose stop error: " + e);
+      }
+      this.controller.deleteJavaScriptRegister(JavaScriptBridgeJS.JAVASCRIPT_BRIDGE_NAME);
+    }
+
     if (this.webViewAssetLoaderExt != null) {
       this.webViewAssetLoaderExt.dispose();
       this.webViewAssetLoaderExt = null;
     }
-    if(this.controller){
-      this.controller.deleteJavaScriptRegister(JavaScriptBridgeJS.JAVASCRIPT_BRIDGE_NAME);
-      this.controller.refresh();
-    }
+
     if(this.javaScriptBridgeInterface != null){
       this.javaScriptBridgeInterface.dispose();
       this.javaScriptBridgeInterface = null;
     }
+
+    if (this.inAppWebViewClient != null) {
+      this.inAppWebViewClient.dispose();
+      this.inAppWebViewClient = null;
+    }
+
+    this.userContentController.dispose();
+
     if(this.findInteractionController != null){
       this.findInteractionController.dispose();
       this.findInteractionController = null;
     }
+
     if(this.pullToRefreshLayout != null){
       this.pullToRefreshLayout.dispose();
       this.pullToRefreshLayout = null;
     }
-    if(this.channelDelegate != null){
-      this.channelDelegate.dispose();
-      this.channelDelegate = null;
+
+    if (this.windowId != null && this.windowId != undefined && this.plugin != null && this.plugin.inAppWebViewManager != null) {
+      this.plugin.inAppWebViewManager.windowWebViewMessages.delete(this.windowId);
     }
+
+    this.disposeWebMessageChannels();
+    this.disposeWebMessageListeners();
+
+    this.callAsyncJavaScriptCallbacks.clear();
+    this.evaluateJavaScriptContentWorldCallbacks.clear();
+
+    this.interceptOnlyAsyncAjaxRequestsPluginScript = null;
+    this.contentBlockerHandler.getRuleList().clear();
+    this.userContentController = null as Any;
+
+    this.inAppBrowserDelegate = null;
+    this.plugin = null as Any;
+    this.controller = null as Any;
   }
 
   getUrl(): string {
@@ -1055,6 +1087,13 @@ export default class InAppWebView implements InAppWebViewInterface {
       webMessageChannel.dispose();
     }
     this.webMessageChannels.clear();
+  }
+
+  disposeWebMessageListeners(): void {
+    for (let webMessageListener of this.webMessageListeners) {
+      webMessageListener.dispose();
+    }
+    this.webMessageListeners = new Array<WebMessageListener>();
   }
 
   hideContextMenu() {

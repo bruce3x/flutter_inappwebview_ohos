@@ -164,14 +164,8 @@ export class InAppWebViewManager extends ChannelDelegateImpl {
       }
       flutterWebView.dispose();
     }
-    let containsKey: boolean = true
-    for(let key of this.keepAliveWebViews.keys()) {
-      if(key == keepAliveId) {
-        containsKey = false
-      }
-    }
-    if (containsKey) {
-      this.keepAliveWebViews.set(keepAliveId, undefined);
+    if (this.keepAliveWebViews.has(keepAliveId)) {
+      this.keepAliveWebViews.delete(keepAliveId);
     }
   }
 
@@ -183,13 +177,12 @@ export class InAppWebViewManager extends ChannelDelegateImpl {
 
   public dispose(): void {
     super.dispose();
-    // let flutterWebViews: Collection<FlutterWebView> = this.keepAliveWebViews.values()
-    // for (let flutterWebView: FlutterWebView of flutterWebViews) {
-    //   let keepAliveId: string = flutterWebView.keepAliveId;
-    //   if (keepAliveId != null) {
-    //     this.disposeKeepAlive(flutterWebView.keepAliveId);
-    //   }
-    // }
+    this.keepAliveWebViews.forEach((flutterWebView: FlutterWebView | undefined) => {
+      if (flutterWebView != undefined) {
+        flutterWebView.keepAliveId = null;
+        flutterWebView.dispose();
+      }
+    });
     this.keepAliveWebViews.clear();
     this.windowWebViewMessages.clear();
     this.plugin = null;

@@ -49,7 +49,9 @@ import {
   ShouldOverrideUrlLoadingCallback,
   SafeBrowsingHitCallback,
   RenderProcessUnresponsiveCallback,
-  RenderProcessResponsiveCallback
+  RenderProcessResponsiveCallback,
+  ShouldInterceptRequestAsyncCallback,
+  HybridShouldInterceptRequestCallback
 } from '../WebViewChannelDelegate';
 import JsAlertResponse from '../../types/JsAlertResponse';
 import JsConfirmResponse from '../../types/JsConfirmResponse';
@@ -75,6 +77,7 @@ import SafeBrowsingResponse from '../../types/SafeBrowsingResponse';
 import { cert } from '@kit.DeviceCertificateKit'
 import { ArrayList, List, util  } from '@kit.ArkTS';
 import { common, Permissions,bundleManager,abilityAccessCtrl } from '@kit.AbilityKit';
+import http from '@ohos.net.http';
 
 const TAG = "InAppWebViewClient";
 
@@ -99,6 +102,114 @@ export default class InAppWebViewClient {
   constructor(plugin: InAppWebViewFlutterPlugin, inAppWebView: InAppWebView) {
     this.plugin = plugin;
     this.inAppWebView = inAppWebView;
+  }
+
+  dispose(): void {
+    this.inAppBrowserDelegate = null;
+    this.fullScreenExitHandler = null;
+    this.inAppWebView = null as Any;
+    this.plugin = null as Any;
+	this.fullScreenExitHandler = null;
+  }
+
+  /**
+   * 当 Dart 在 shouldInterceptRequest 中返回空值时，通过 HTTP 获取原始资源。
+   * 之所以需要这样做，是因为我们已经向 Web 组件返回了一个延期的 WebResourceResponse，
+   * 所以我们不能再回退到让 Web 组件去执行默认的网络加载了。
+  */
+  private fetchOriginalResource(request: WebResourceRequestExt, webResourceResponse: WebResourceResponse): void {
+    try {
+      let httpRequest = http.createHttp();
+      let headerObj: Record<string, string> = {};
+      request.getHeaders().forEach((value: string, key: string) => {
+        headerObj[key] = value;
+      });
+
+      let methodMap: Map<string, http.RequestMethod> = new Map([
+        ['GET', http.RequestMethod.GET],
+        ['POST', http.RequestMethod.POST],
+        ['PUT', http.RequestMethod.PUT],
+        ['DELETE', http.RequestMethod.DELETE],
+        ['HEAD', http.RequestMethod.HEAD],
+        ['OPTIONS', http.RequestMethod.OPTIONS],
+      ]);
+	  
+      let httpMethod = methodMap.get(request.getMethod().toUpperCase()) || http.RequestMethod.GET;
+
+      httpRequest.request(request.getUrl(), {
+        method: httpMethod,
+        header: headerObj,
+        expectDataType: http.HttpDataType.ARRAY_BUFFER,
+        connectTimeout: 30000,
+        readTimeout: 30000,
+      }).then((resp: http.HttpResponse) => {
+        try {
+          if (resp.result != null) {
+            if (resp.result instanceof ArrayBuffer) {
+              let data = new Uint8Array(resp.result);
+              // 对于基于文本的响应，解码为字符串；对于二进制，使用 base64
+              let contentType = '';
+              if (resp.header) {
+                let headers = resp.header as Record<string, string>;
+                contentType = (headers['content-type'] || headers['Content-Type'] || '').toLowerCase();
+              }
+              if (contentType.includes('text/') || contentType.includes('json') ||
+                  contentType.includes('javascript') || contentType.includes('xml') ||
+                  contentType.includes('css') || contentType.includes('html')) {
+                let str = util.TextDecoder.create().decodeToString(data);
+                webResourceResponse.setResponseData(str);
+              } else {
+                // 对于二进制数据，直接传递 ArrayBuffer
+                webResourceResponse.setResponseData(resp.result);
+              }
+            } else if (typeof resp.result === 'string') {
+              webResourceResponse.setResponseData(resp.result);
+            }
+          }
+          webResourceResponse.setResponseCode(resp.responseCode);
+          if (resp.header) {
+            let headers = resp.header as Record<string, string>;
+            let contentType = headers['content-type'] || headers['Content-Type'];
+            if (contentType) {
+              webResourceResponse.setResponseMimeType(contentType.split(';')[0].trim());
+            }
+			
+            let contentEncoding = headers['content-encoding'] || headers['Content-Encoding'];
+            if (contentEncoding) {
+              webResourceResponse.setResponseEncoding(contentEncoding);
+            }
+			
+            // 传递所有响应头以保留 CORS、缓存等。
+            let headerArray: Array<Header> = [];
+            for (let key of Object.keys(headers)) {
+              headerArray.push({ headerKey: key, headerValue: headers[key] });
+            }
+            if (headerArray.length > 0) {
+              webResourceResponse.setResponseHeader(headerArray);
+            }
+          }
+        } catch (e) {
+          Log.e(TAG, "Error setting fetched response: " + e);
+        }
+        webResourceResponse.setResponseIsReady(true);
+        httpRequest.destroy();
+      }).catch((err: Error) => {
+        Log.e(TAG, "Error fetching original resource: " + (err ? err.message : 'unknown'));
+        webResourceResponse.setResponseCode(502);
+        webResourceResponse.setResponseData('');
+        webResourceResponse.setResponseIsReady(true);
+        httpRequest.destroy();
+      });
+    } catch (e) {
+      Log.e(TAG, "Error creating HTTP request for fallback: " + e);
+      webResourceResponse.setResponseCode(502);
+      webResourceResponse.setResponseData('');
+      webResourceResponse.setResponseIsReady(true);
+    }
+  }
+
+  private isWebViewAlive(): boolean {
+	return this.inAppWebView != null;
   }
 
   onAlert = (event: Any) => {
@@ -147,6 +258,9 @@ export default class InAppWebViewClient {
   }
   onDownloadStart = (event: Any) => { //对应安卓setDownloadListener
     Log.d(TAG, "onDownloadStart=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppWebView.customSettings.useOnDownloadStart) {
       let downloadStartRequest = new DownloadStartRequest(
         event.url,
@@ -162,6 +276,9 @@ export default class InAppWebViewClient {
   }
   onErrorReceive = (event: Any) => {
     Log.d(TAG, "onErrorReceive=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let request: WebResourceRequest = event.request;
     let error: WebResourceError = event.error;
     if (request.isMainFrame()) {
@@ -188,6 +305,9 @@ export default class InAppWebViewClient {
   }
   onHttpErrorReceive = (event: Any) => {
     Log.d(TAG, "onHttpErrorReceive=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onReceivedHttpError(
         WebResourceRequestExt.fromWebResourceRequest(event.request),
@@ -196,6 +316,9 @@ export default class InAppWebViewClient {
   }
   onPageBegin = (event: Any) => {
     Log.d(TAG, "onPageBegin=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     this.inAppWebView.isLoading = true;
     this.inAppWebView.disposeWebMessageChannels();
     this.inAppWebView.userContentController.resetContentWorlds();
@@ -211,6 +334,9 @@ export default class InAppWebViewClient {
   }
   onPageEnd = (event: Any) => {
     Log.d(TAG, "onPageEnd=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     this.inAppWebView.isLoading = false;
     this.loadCustomJavaScriptOnPageFinished(this.inAppWebView);
     InAppWebViewClient.previousAuthRequestFailureCount = 0;
@@ -223,7 +349,9 @@ export default class InAppWebViewClient {
     web_webview.WebCookieManager.saveCookieAsync()
 
     let js = JavaScriptBridgeJS.PLATFORM_READY_JS_SOURCE;
-    this.inAppWebView.controller.runJavaScriptExt(js)
+    if (this.inAppWebView.controller != null) {
+      this.inAppWebView.controller.runJavaScriptExt(js)
+    }
 
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onLoadStop(event.url);
@@ -231,6 +359,9 @@ export default class InAppWebViewClient {
   }
   onProgressChange = (event: Any) => {
     Log.d(TAG, "onProgressChange=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppBrowserDelegate != null) {
       this.inAppBrowserDelegate.didChangeProgress(event.newProgress);
     }
@@ -244,6 +375,9 @@ export default class InAppWebViewClient {
   }
   onTitleReceive = (event: Any) => {
     Log.d(TAG, "onTitleReceive=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppBrowserDelegate != null) {
       this.inAppBrowserDelegate.didChangeTitle(event.title);
     }
@@ -253,6 +387,9 @@ export default class InAppWebViewClient {
   }
   onRefreshAccessedHistory = (event: Any) => {
     Log.d(TAG, "onRefreshAccessedHistory=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppBrowserDelegate != null) {
       this.inAppBrowserDelegate.didUpdateVisitedHistory(event.url);
     }
@@ -262,6 +399,9 @@ export default class InAppWebViewClient {
   }
   onRenderExited = (event: Any) => {
     Log.d(TAG, "onRenderExited=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppWebView.customSettings.useOnRenderProcessGone && this.inAppWebView.channelDelegate != null) {
       let didCrash = event.renderExitReason == RenderExitReason.ProcessCrashed;
       this.inAppWebView.channelDelegate.onRenderProcessGone(didCrash, event.renderExitReason);
@@ -270,6 +410,9 @@ export default class InAppWebViewClient {
   onShowFileSelector = (event: Any) => {
     Log.d(TAG, "onShowFileSelector=" + JSON.stringify(event))
     Log.d(TAG, "onShowFileSelector=" + JSON.stringify(event.fileSelector))
+    if (!this.isWebViewAlive()) {
+      return false;
+    }
     let acceptTypes: Array<string> = event.fileSelector.getAcceptType();
     let allowMultiple = event.fileSelector.getMode() == FileSelectorMode.FileOpenMultipleMode;
     let captureEnabled: boolean = event.fileSelector.isCapture();
@@ -302,6 +445,9 @@ export default class InAppWebViewClient {
   }
   onScaleChange = (event: Any) => {
     Log.d(TAG, "onScaleChange=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     this.inAppWebView.zoomScale = event.newScale / Util.getPixelDensity();
 
     if (this.inAppWebView.channelDelegate != null) {
@@ -309,6 +455,9 @@ export default class InAppWebViewClient {
     }
   }
   onInterceptRequest = (event: Any) => { //对应安卓shouldInterceptRequest
+    if (!this.isWebViewAlive()) {
+      return null;
+    }
     let request = WebResourceRequestExt.fromWebResourceRequest(event.request);
     Log.d(TAG, "onInterceptRequest=" + JSON.stringify(event))
     if (this.inAppWebView.webViewAssetLoaderExt != null && this.inAppWebView.webViewAssetLoaderExt.loader != null) {
@@ -325,34 +474,55 @@ export default class InAppWebViewClient {
     if (this.inAppWebView.customSettings.useShouldInterceptRequest) {
       if (this.inAppWebView.channelDelegate != null) {
         try {
-          let response = this.inAppWebView.channelDelegate.shouldInterceptRequest(request);
-          if (response != null) {
-            let webResourceResponse = new WebResourceResponse();
-            if(response.getData()){
-              const uint8 = new Uint8Array(response.getData());
-              let data = util.TextDecoder.create().decodeToString(uint8);
-              webResourceResponse.setResponseData(data)
-            }
-            if(response.getContentType()){
-              webResourceResponse.setResponseMimeType(response.getContentType())
-            }
-            if(response.getContentEncoding()){
-              webResourceResponse.setResponseEncoding(response.getContentEncoding())
-            }
-            if(response.getStatusCode()){
-              webResourceResponse.setResponseCode(response.getStatusCode())
-            }
-            if(response.getReasonPhrase()){
-              webResourceResponse.setReasonMessage(response.getReasonPhrase())
-            }
-            if(response.getHeaders()){
-              webResourceResponse.setResponseHeader(response.getHeaderArray())
-            }
-            webResourceResponse.setResponseIsReady(true)
-            return webResourceResponse
+          let webResourceResponse = new WebResourceResponse();
+          let onNullResponse = () => {
+            this.fetchOriginalResource(request, webResourceResponse);
+          };
+          let callback = new HybridShouldInterceptRequestCallback(webResourceResponse, onNullResponse);
+          // 子资源 (isForMainFrame false)：不短等，先 switchToAsyncMode 再 invoke，避免和 Dart 快回在同步 success 上打架。
+          if (!request.getForMainFrame()) {
+            callback.switchToAsyncMode();
+            webResourceResponse.setResponseIsReady(false);
+            this.inAppWebView.channelDelegate.shouldInterceptRequestAsync(request, callback);
+            return webResourceResponse;
           }
-          Log.i(TAG, 'return null ');
-          return null;
+
+          this.inAppWebView.channelDelegate.shouldInterceptRequestAsync(request, callback);
+          let responded = callback.waitResponseWithTimeout(50);
+
+          if (responded) {
+            if (callback.result != null) {
+              let result = callback.result!;
+              if (result.getData()) {
+                const uint8 = new Uint8Array(result.getData());
+                let data = util.TextDecoder.create().decodeToString(uint8);
+                webResourceResponse.setResponseData(data);
+              }
+              if (result.getContentType()) {
+                webResourceResponse.setResponseMimeType(result.getContentType());
+              }
+              if (result.getContentEncoding()) {
+                webResourceResponse.setResponseEncoding(result.getContentEncoding());
+              }
+              if (result.getStatusCode()) {
+                webResourceResponse.setResponseCode(result.getStatusCode());
+              }
+              if (result.getReasonPhrase()) {
+                webResourceResponse.setReasonMessage(result.getReasonPhrase());
+              }
+              if (result.getHeaders()) {
+                webResourceResponse.setResponseHeader(result.getHeaderArray());
+              }
+              webResourceResponse.setResponseIsReady(true);
+              return webResourceResponse;
+            } else {
+              return null;
+            }
+          } else {
+            callback.switchToAsyncMode();
+            webResourceResponse.setResponseIsReady(false);
+            return webResourceResponse;
+          }
         } catch (e) {
           Log.e(TAG, "", e);
         }
@@ -463,6 +633,9 @@ export default class InAppWebViewClient {
   }
   onContextMenuShow = (event: Any) => {
     Log.d(TAG, "onContextMenuShow=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return true;
+    }
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onLongPressHitTestResult(event);
       return false;
@@ -475,6 +648,9 @@ export default class InAppWebViewClient {
   }
   onScroll = (event: Any) => {
     Log.d(TAG, "onScroll=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onScrollChanged(event.xOffset,
         event.yOffset);
@@ -496,6 +672,9 @@ export default class InAppWebViewClient {
     }
   }
   onFullScreenEnter = (event: Any) => {
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let context = this.inAppWebView.context as common.UIAbilityContext;
     let windowClass = context.windowStage.getMainWindowSync();
     let windowProperties = windowClass.getWindowProperties();
@@ -512,6 +691,9 @@ export default class InAppWebViewClient {
   }
   onFullScreenExit = () => {
     Log.d(TAG, "onFullScreenExit=")
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let context = this.inAppWebView.context as common.UIAbilityContext;
     let windowClass = context.windowStage.getMainWindowSync();
     windowClass.setWindowLayoutFullScreen(this.isOriginalLayoutFullScreen)
@@ -526,6 +708,9 @@ export default class InAppWebViewClient {
   }
   onWindowNew = (event: Any) => {
     Log.d(TAG, "onWindowNew=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let windowId = 0;
     if (this.plugin != null && this.plugin.inAppWebViewManager != null) {
       this.plugin.inAppWebViewManager.windowAutoincrementId++;
@@ -544,6 +729,9 @@ export default class InAppWebViewClient {
   }
   onWindowExit = () => {
     Log.d(TAG, "onWindowExit=")
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onCloseWindow();
     }
@@ -554,6 +742,9 @@ export default class InAppWebViewClient {
   }
   onDataResubmitted = (event: Any) => {
     Log.d(TAG, "onDataResubmitted=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let callback = new InnerFormResubmissionCallback(event.handler);
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onFormResubmission(this.inAppWebView!.controller!.getUrl(), callback);
@@ -563,6 +754,9 @@ export default class InAppWebViewClient {
   }
   onPageVisible = (event: Any) => {
     Log.d(TAG, "onPageVisible=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onPageCommitVisible(event.url);
     }
@@ -574,18 +768,29 @@ export default class InAppWebViewClient {
   }
   onTouchIconUrlReceived = (event: Any) => {
     Log.d(TAG, "onTouchIconUrlReceived=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onReceivedTouchIconUrl(event.url, event.precomposed);
     }
   }
   onFaviconReceived = async (event: Any) => {
     Log.d(TAG, "onFaviconReceived=" + JSON.stringify(event))
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let options: image.PackingOption = {
       format: 'image/png',
       quality: 100
     };
     let packer = image.createImagePacker();
     let imageBuffer = await packer.packing(event.favicon, options);
+    if (!this.isWebViewAlive()) {
+      await event.favicon.release()
+      await packer.release()
+      return;
+    }
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onReceivedIcon(imageBuffer);
     }
@@ -607,6 +812,9 @@ export default class InAppWebViewClient {
   }
   onOverrideUrlLoading =  (request: WebResourceRequest) : boolean => {
     Log.d(TAG, "onOverrideUrlLoading=" + request.getRequestUrl())
+    if (!this.isWebViewAlive()) {
+      return false;
+    }
     if (this.inAppWebView.customSettings.useShouldOverrideUrlLoading) {
       let headers = new Map<string, string>()
       request.getRequestHeader().forEach(header => headers.set(header.headerKey, header.headerValue));
@@ -636,6 +844,9 @@ export default class InAppWebViewClient {
   }
   onRequestSelected = () => {
     Log.d(TAG, "onRequestSelected=")
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     if(this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onRequestFocus();
     }
@@ -647,12 +858,15 @@ export default class InAppWebViewClient {
   onOverScroll = (event: Any) => {
     // TODO 没有clampedX clampedY？
     Log.d(TAG, "onOverScroll=" + JSON.stringify(event))
-    if (this.inAppWebView.channelDelegate != null) {
-      this.inAppWebView.canScrollHorizontally({
+    if (this.inAppWebView != null && this.inAppWebView.channelDelegate != null) {
+      const webView = this.inAppWebView;
+      webView.canScrollHorizontally({
         onReceiveValue(canScroll: boolean | null): void {
           let overScrolledHorizontally: boolean = canScroll!;
-          let overScrolledVertically: boolean = this.inAppWebView.canScrollVertically();
-          this.inAppWebView.channelDelegate.onOverScrolled(event.xOffset, event.yOffset, overScrolledHorizontally, overScrolledVertically);
+          let overScrolledVertically: boolean = webView.canScrollVertically();
+          if (webView.channelDelegate != null) {
+            webView.channelDelegate.onOverScrolled(event.xOffset, event.yOffset, overScrolledHorizontally, overScrolledVertically);
+          }
         }
       });
     }
@@ -663,6 +877,9 @@ export default class InAppWebViewClient {
   }
   onSafeBrowsingCheckResult = (threatType: ThreatType) => {
     Log.d(TAG, "onSafeBrowsingCheckResult=")
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let resultCallback = new InnerSafeBrowsingHitCallback();
     if (this.inAppWebView.channelDelegate != null) {
       let url = this.inAppWebView!.controller!.getUrl();
@@ -680,6 +897,9 @@ export default class InAppWebViewClient {
     // TODO
   }
   onRenderProcessNotResponding = (data: RenderProcessNotRespondingData) => {
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let callback = new InnerRenderProcessUnresponsiveCallback(this.inAppWebView)
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onRenderProcessUnresponsive(this.inAppWebView.getUrl(), callback);
@@ -688,6 +908,9 @@ export default class InAppWebViewClient {
     }
   }
   onRenderProcessResponding = () => {
+    if (!this.isWebViewAlive()) {
+      return;
+    }
     let callback = new InnerRenderProcessResponsiveCallback(this.inAppWebView)
     if (this.inAppWebView.channelDelegate != null) {
       this.inAppWebView.channelDelegate.onRenderProcessResponsive(this.inAppWebView.getUrl(), callback);
@@ -902,13 +1125,27 @@ export default class InAppWebViewClient {
     }
   }
 
-  private loadCustomJavaScriptOnPageStarted(webView: InAppWebView) {
-    let source = webView.userContentController.generateWrappedCodeForDocumentStart();
+  private loadCustomJavaScriptOnPageStarted(webView: InAppWebView | null) {
+    if (webView == null || webView.controller == null) {
+      return;
+    }
+    const uc = webView.userContentController;
+    if (uc == null) {
+      return;
+    }
+    let source = uc.generateWrappedCodeForDocumentStart();
     webView.controller.runJavaScriptExt(source)
   }
 
-  private loadCustomJavaScriptOnPageFinished(webView: InAppWebView) {
-    let source = webView.userContentController.generateWrappedCodeForDocumentEnd();
+  private loadCustomJavaScriptOnPageFinished(webView: InAppWebView | null) {
+    if (webView == null || webView.controller == null) {
+      return;
+    }
+    const uc = webView.userContentController;
+    if (uc == null) {
+      return;
+    }
+    let source = uc.generateWrappedCodeForDocumentEnd();
     webView.controller.runJavaScriptExt(source)
   }
 
